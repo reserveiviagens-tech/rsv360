@@ -14,6 +14,11 @@ import { submitIngressosCheckoutDraft } from "@/lib/ingressos/ingressos-checkout
 export function IngressosCheckoutClient() {
   const [draft, setDraft] = useState<PersistedCheckoutDraft | null>(null)
   const [submitState, setSubmitState] = useState<"idle" | "ok" | "replay" | "error">("idle")
+  const [paymentMethod, setPaymentMethod] = useState<'pix' | 'card'>('pix')
+  const [ownerEmail, setOwnerEmail] = useState('')
+  const [ownerName, setOwnerName] = useState('')
+  const [installments, setInstallments] = useState(1)
+  const [cardToken, setCardToken] = useState('')
 
   useEffect(() => {
     const raw = sessionStorage.getItem(INGRESSOS_CHECKOUT_DRAFT_STORAGE_KEY)
@@ -55,7 +60,7 @@ export function IngressosCheckoutClient() {
   const lines = Object.values(draft.cart.lines)
 
   return (
-    <motionShell>
+    <MotionShell>
       <main
         className={`mx-auto w-full ${rsvLayout.containerMaxClass} ${rsvLayout.containerPaddingClasses} py-10`}
         data-testid="ingressos-checkout-page"
@@ -108,11 +113,11 @@ export function IngressosCheckoutClient() {
           </Link>
         </div>
       </main>
-    </motionShell>
+    </MotionShell>
   )
 }
 
-function motionShell({ children }: { children: ReactNode }) {
+function MotionShell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen" style={{ backgroundColor: rsvColors.canvas }}>
       {children}
