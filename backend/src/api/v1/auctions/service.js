@@ -156,10 +156,34 @@ async function listActiveAuctions(filters = {}) {
     conditions.push(`a.enterprise_id = $${idx++}`);
     params.push(filters.enterprise_id);
   }
+  if (filters.property_id) {
+    conditions.push(`a.property_id = $${idx++}`);
+    params.push(filters.property_id);
+  }
+  if (filters.accommodation_id) {
+    conditions.push(`a.accommodation_id = $${idx++}`);
+    params.push(filters.accommodation_id);
+  }
   if (filters.search) {
     conditions.push(`(a.title ILIKE $${idx} OR a.description ILIKE $${idx})`);
     params.push(`%${filters.search}%`);
     idx += 1;
+  }
+  if (filters.minPrice != null && !Number.isNaN(Number(filters.minPrice))) {
+    conditions.push(`a.current_price >= $${idx++}`);
+    params.push(Number(filters.minPrice));
+  }
+  if (filters.maxPrice != null && !Number.isNaN(Number(filters.maxPrice))) {
+    conditions.push(`a.current_price <= $${idx++}`);
+    params.push(Number(filters.maxPrice));
+  }
+  if (filters.checkIn) {
+    conditions.push(`a.end_date >= $${idx++}`);
+    params.push(filters.checkIn);
+  }
+  if (filters.checkOut) {
+    conditions.push(`a.start_date <= $${idx++}`);
+    params.push(filters.checkOut);
   }
 
   const rows = await queryDatabase(

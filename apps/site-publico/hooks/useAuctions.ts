@@ -36,6 +36,7 @@ export interface Auction {
   accommodation_name?: string;
   total_bids?: number;
   highest_bid?: number;
+  auction_participants?: number;
   // Coordenadas geográficas (do enterprise ou property relacionado)
   latitude?: number;
   longitude?: number;

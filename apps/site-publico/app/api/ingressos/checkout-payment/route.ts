@@ -78,7 +78,6 @@ export async function POST(request: NextRequest) {
         token: cardToken || '',
         payer: {
           email: ownerEmail || '',
-          identification: '',
         },
         metadata: {
           booking_code: draftId,
