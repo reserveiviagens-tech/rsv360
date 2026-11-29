@@ -13,7 +13,7 @@ import { AuctionFilters as AuctionFiltersType } from '@/types/auction';
 import { ErrorBoundary } from '@/components/ui/error-boundary';
 import { getCoordinatesByHotelName, CALDAS_NOVAS_CENTER } from '@/lib/caldas-novas-coordinates';
 import { getToken } from '@/lib/auth';
-import { getAuctionExamples, getAuctionExamplesForMap } from '@/lib/auction-examples';
+import { getAuctionExamples } from '@/lib/auction-examples';
 import { AuctionCardGrid } from '@/components/auctions/AuctionCardGrid';
 import type { AuctionMapMarkerItem } from '@/components/auctions/AuctionMapLeaflet';
 
@@ -46,8 +46,8 @@ function LeiloesClientContent() {
   const [selectedAuctionId, setSelectedAuctionId] = useState<number | null>(null);
   const [selectedPropertyTypes, setSelectedPropertyTypes] = useState<('hotel' | 'resort' | 'flat' | 'house')[]>(['hotel']);
   const [highlightedHotelId, setHighlightedHotelId] = useState<string | null>(null);
-  const cardRefs = useRef<Record<number, HTMLDivElement | null>>({});
-  const exampleCardRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const cardRefs = useRef<Map<number, HTMLDivElement | null>>(new Map());
+  const exampleCardRefs = useRef<Map<string, HTMLDivElement | null>>(new Map());
 
   const regionSuggestions = ['Caldas Novas', 'Caldas Novas Rio Quente', 'Rio Quente'];
 
@@ -212,7 +212,7 @@ function LeiloesClientContent() {
     setViewMode('lista');
     setHighlightedHotelId(hotel);
     const t = setTimeout(() => {
-      const target = exampleCardRefs.current[hotel];
+      const target = exampleCardRefs.current.get(hotel);
       if (target) {
         target.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }
@@ -224,7 +224,7 @@ function LeiloesClientContent() {
     setSelectedAuctionId(auctionId);
     setViewMode('lista');
     setTimeout(() => {
-      const target = cardRefs.current[auctionId];
+      const target = cardRefs.current.get(auctionId);
       if (target) {
         target.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }
@@ -545,7 +545,8 @@ function LeiloesClientContent() {
                       <div
                         key={auction.id}
                         ref={(element) => {
-                          cardRefs.current[auction.id] = element;
+                          if (element) cardRefs.current.set(auction.id, element);
+                          else cardRefs.current.delete(auction.id);
                         }}
                         onClick={() => setSelectedAuctionId(auction.id)}
                         className={`rounded-lg transition-shadow ${
@@ -572,7 +573,8 @@ function LeiloesClientContent() {
                       <div
                         key={ex.id}
                         ref={(el) => {
-                          exampleCardRefs.current[ex.hotelId] = el;
+                          if (el) exampleCardRefs.current.set(ex.hotelId, el);
+                          else exampleCardRefs.current.delete(ex.hotelId);
                         }}
                         className={highlightedHotelId === ex.hotelId ? 'ring-2 ring-blue-500 ring-offset-2 rounded-xl' : ''}
                       >
