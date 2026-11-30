@@ -321,12 +321,32 @@ async function placeBid(auctionId, user, amount) {
     return { error: 'server', status: 503, message: 'Não foi possível registrar o lance' };
   }
 
-  await queryDatabase(
-    `UPDATE auctions
-     SET current_price = $1, winner_id = $2, winner_bid_id = $3, updated_at = CURRENT_TIMESTAMP
-     WHERE id = $4`,
-    [bidAmount, customerId, bid.id, auctionId]
-  );
+  // Regra Anti-Sniping (Onda 7): Se lance feito nos ultimos 60s, prorroga o fim por +60s
+  let extendedEndDate = null;
+  const nowMs = Date.now();
+  const endMs = new Date(auction.end_date).getTime();
+  const antiSnipeThresholdMs = 60 * 1000;
+
+  if (endMs - nowMs <= antiSnipeThresholdMs && endMs > nowMs) {
+    extendedEndDate = new Date(nowMs + antiSnipeThresholdMs);
+  }
+
+  if (extendedEndDate) {
+    await queryDatabase(
+      `UPDATE auctions
+       SET current_price = $1, winner_id = $2, winner_bid_id = $3, end_date = $4, updated_at = CURRENT_TIMESTAMP
+       WHERE id = $5`,
+      [bidAmount, customerId, bid.id, extendedEndDate, auctionId]
+    );
+    auction.end_date = extendedEndDate;
+  } else {
+    await queryDatabase(
+      `UPDATE auctions
+       SET current_price = $1, winner_id = $2, winner_bid_id = $3, updated_at = CURRENT_TIMESTAMP
+       WHERE id = $4`,
+      [bidAmount, customerId, bid.id, auctionId]
+    );
+  }
 
   const rows = await queryDatabase(
     `SELECT b.*, c.name AS customer_name, c.email AS customer_email
