@@ -7,9 +7,9 @@ import express from 'express';
 import request from 'supertest';
 import { describe, it, expect, beforeEach, jest } from '@jest/globals';
 
-const mockListHotelsCatalog = jest.fn();
-const mockGetHotelDetails = jest.fn();
-const mockCalculateBookingQuote = jest.fn();
+const mockListHotelsCatalog = jest.fn<any>();
+const mockGetHotelDetails = jest.fn<any>();
+const mockCalculateBookingQuote = jest.fn<any>();
 
 jest.mock('../../../../server/middleware/public-limiter', () => ({
   publicLimiter: (_req: unknown, _res: unknown, next: () => void) => next(),
