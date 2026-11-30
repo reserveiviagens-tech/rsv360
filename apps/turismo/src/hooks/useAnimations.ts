@@ -1,9 +1,20 @@
 import { useState, useEffect } from 'react';
 import { useAccessibility } from './useAccessibility';
 
+export const CUBIC_BEZIER_EASING = {
+  ease: [0.25, 0.1, 0.25, 1],
+  easeIn: [0.42, 0, 1, 1],
+  easeOut: [0, 0, 0.58, 1],
+  easeInOut: [0.42, 0, 0.58, 1],
+  linear: [0, 0, 1, 1],
+} as const;
+
+export type CubicBezierTuple = readonly [number, number, number, number] | [number, number, number, number];
+
 export interface AnimationConfig {
   duration: number;
-  easing: string;
+  easing: CubicBezierTuple | string;
+  ease?: CubicBezierTuple;
   delay?: number;
   stagger?: number;
 }
@@ -23,17 +34,39 @@ export function useAnimations() {
     setIsReducedMotion(config.reducedMotion);
   }, [config.reducedMotion]);
 
+  const resolveEasing = (easing: AnimationConfig['easing']): CubicBezierTuple => {
+    if (Array.isArray(easing) && easing.length === 4) {
+      return easing as unknown as CubicBezierTuple;
+    }
+    switch (easing) {
+      case 'easeIn':
+        return CUBIC_BEZIER_EASING.easeIn;
+      case 'easeOut':
+        return CUBIC_BEZIER_EASING.easeOut;
+      case 'linear':
+        return CUBIC_BEZIER_EASING.linear;
+      case 'easeInOut':
+      default:
+        return CUBIC_BEZIER_EASING.easeInOut;
+    }
+  };
+
   // Configurações de animação baseadas em preferências
-  const getAnimationConfig = (baseConfig: AnimationConfig): AnimationConfig => {
+  const getAnimationConfig = (baseConfig: AnimationConfig): AnimationConfig & { ease: CubicBezierTuple } => {
+    const canonicalEase = resolveEasing(baseConfig.easing);
     if (isReducedMotion) {
       return {
         ...baseConfig,
+        ease: canonicalEase,
         duration: 0.01,
         delay: 0,
         stagger: 0
       };
     }
-    return baseConfig;
+    return {
+      ...baseConfig,
+      ease: canonicalEase
+    };
   };
 
   // Variantes de animação padrão
@@ -269,7 +302,7 @@ export function useAnimations() {
       transition: {
         duration: 1,
         repeat: Infinity,
-        ease: 'linear'
+        ease: CUBIC_BEZIER_EASING.linear
       }
     }
   };
@@ -281,7 +314,7 @@ export function useAnimations() {
       transition: {
         duration: 1.5,
         repeat: Infinity,
-        ease: 'easeInOut'
+        ease: CUBIC_BEZIER_EASING.easeInOut
       }
     }
   };
@@ -292,7 +325,7 @@ export function useAnimations() {
       transition: {
         duration: 0.6,
         repeat: Infinity,
-        ease: 'easeInOut'
+        ease: CUBIC_BEZIER_EASING.easeInOut
       }
     }
   };

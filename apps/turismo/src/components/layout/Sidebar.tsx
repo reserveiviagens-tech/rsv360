@@ -302,7 +302,7 @@ export default function Sidebar({ isOpen, onToggle, isCollapsed, onToggleCollaps
                initial={{ opacity: 0, height: 0 }}
                animate={{ opacity: 1, height: 'auto' }}
                exit={{ opacity: 0, height: 0 }}
-               transition={{ duration: 0.2, ease: 'easeInOut' }}
+               transition={{ duration: 0.2, ease: [0.42, 0, 0.58, 1] }}
                className="ml-6 space-y-1 overflow-hidden"
              >
                {item.submenu?.map((subItem, index) => (
@@ -418,7 +418,7 @@ export default function Sidebar({ isOpen, onToggle, isCollapsed, onToggleCollaps
     <motion.div
       initial={false}
       animate={{ width: isCollapsed ? 80 : 256 }}
-      transition={{ duration: 0.3, ease: 'easeInOut' }}
+      transition={{ duration: 0.3, ease: [0.42, 0, 0.58, 1] }}
       className={cn(
         'hidden lg:flex lg:flex-col lg:fixed lg:inset-y-0 lg:z-40 lg:bg-white lg:border-r lg:border-gray-200 lg:dark:bg-gray-900 lg:dark:border-gray-700',
         'overflow-hidden'
