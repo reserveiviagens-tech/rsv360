@@ -80,12 +80,13 @@ router.post('/quote', publicLimiter, async (req: Request, res: Response) => {
  */
 router.get('/:identifier', publicLimiter, async (req: Request, res: Response) => {
   try {
-    const identifier = req.params.identifier;
+    const rawIdentifier = req.params.identifier;
+    const identifier = Array.isArray(rawIdentifier) ? rawIdentifier[0] : rawIdentifier;
     if (!identifier) {
       return sendEnvelope(res, null, 'Identificador de hotel obrigatório', 400);
     }
 
-    const tPay = typeof req.query.tPay === 'string' ? req.query.tPay : new Date();
+    const tPay = typeof req.query.tPay === 'string' ? req.query.tPay : undefined;
     const result = await hotelEngineService.getHotelDetails(identifier, tPay);
 
     if (!result) {
