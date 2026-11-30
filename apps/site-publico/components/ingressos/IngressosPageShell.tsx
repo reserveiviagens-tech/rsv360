@@ -546,41 +546,98 @@ export function IngressosPageShell({
               ======================================================== */}
           <section className="lg:col-span-6 space-y-8">
             {/* ========================================================
-                4. O NOVO COMBO IA (IDÊNTICO AO MOCKUP MEDIA_1796071045772.PNG)
+                4. O COMBO IA COM BORDA NEON DOURADA E QUADROS BRILHOSOS (MOCKUP OFICIAL)
                 ======================================================== */}
             <div
               id="combo-ia"
-              className="overflow-hidden rounded-2xl border border-sky-500/30 shadow-xl bg-gradient-to-r from-[#0C3B7C] via-[#0F4A99] to-[#0A2540]"
+              className="relative overflow-hidden rounded-2xl bg-[#0D1527] p-5 sm:p-6 border-2 border-amber-400 shadow-[0_0_25px_rgba(251,191,36,0.25)] transition hover:shadow-[0_0_35px_rgba(251,191,36,0.4)]"
             >
-              {/* TOPO DOURADO: COMBO IA — SUGESTÃO INTELIGENTE */}
-              <div className="bg-gradient-to-r from-[#D4AF37] via-[#E8CE7A] to-[#D4AF37] px-4 sm:px-6 py-2.5 flex items-center gap-2 text-slate-900 shadow-inner">
-                <span className="text-base">🤖</span>
-                <span className="font-extrabold text-xs sm:text-sm tracking-wide uppercase text-slate-900">
-                  COMBO IA — SUGESTÃO INTELIGENTE
-                </span>
-              </div>
+              {/* EFEITO DE BRILHO DOURADO SUAVE EM VOLTA */}
+              <div className="pointer-events-none absolute -inset-0.5 rounded-2xl bg-gradient-to-r from-amber-400/20 via-amber-200/10 to-amber-400/20 blur-sm -z-10" />
 
-              {/* CORPO AZUL COM TEXTOS, VALORES E BOTÃO DOURADO */}
-              <div className="p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="space-y-1">
-                  <h3 className="text-lg sm:text-2xl font-black text-white tracking-tight">
+              <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-5">
+                {/* LADO ESQUERDO: HEADER IA, TÍTULO, DESCRIÇÃO E MINI-GRID 4 FOTOS */}
+                <div className="space-y-3 flex-1 min-w-0">
+                  {/* TAGS TOPO: ROBÔ + TEXTO DOURADO + PÍLULA 92% MATCH */}
+                  <div className="flex items-center gap-3 flex-wrap">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-lg">🤖</span>
+                      <span className="font-extrabold text-xs tracking-wider uppercase text-amber-400">
+                        COMBO IA — SUGESTÃO INTELIGENTE
+                      </span>
+                    </div>
+
+                    <span className="px-2.5 py-0.5 rounded-full border border-sky-400/40 bg-sky-950/60 text-sky-400 text-[10px] font-bold tracking-tight">
+                      92% Match
+                    </span>
+                  </div>
+
+                  {/* TÍTULO */}
+                  <h3 className="text-xl sm:text-2xl font-black text-white tracking-tight leading-tight">
                     Combo 3 Parques — Semana Completa
                   </h3>
-                  <div className="text-xs text-sky-200/80 line-through">
-                    R$ 560,00
-                  </div>
-                  <div className="text-2xl sm:text-3xl font-black text-[#F4D06F] drop-shadow-sm">
-                    R$ 480,00
+
+                  {/* TEXTO DE APOIO */}
+                  <p className="text-xs text-slate-300 leading-relaxed max-w-xl">
+                    A IA analisou os parques e sugere a melhor combinação para 2 dias completos em Caldas e Rio Quente.
+                  </p>
+
+                  {/* MINI-GRID COM 4 QUADROS DE IMAGENS COM BORDA DOURADA BRILHOSA */}
+                  <div className="grid grid-cols-4 gap-2.5 pt-1.5 max-w-sm">
+                    {[
+                      {
+                        name: "Hot Park",
+                        img: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=200&h=150&fit=crop",
+                      },
+                      {
+                        name: "diRoma",
+                        img: "https://images.unsplash.com/photo-1576013551627-0cc20b96c2a7?w=200&h=150&fit=crop",
+                      },
+                      {
+                        name: "Water Park",
+                        img: "https://images.unsplash.com/photo-1566073771259-6a8506099945?w=200&h=150&fit=crop",
+                      },
+                      {
+                        name: "Lagoa",
+                        img: "https://images.unsplash.com/photo-1544551763-46a013bb70d5?w=200&h=150&fit=crop",
+                      },
+                    ].map((item) => (
+                      <div
+                        key={item.name}
+                        className="group relative h-14 rounded-xl overflow-hidden border border-amber-400/80 shadow-[0_0_8px_rgba(251,191,36,0.3)] bg-slate-900 transition hover:scale-105 hover:border-amber-300 hover:shadow-[0_0_14px_rgba(251,191,36,0.6)]"
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={item.img}
+                          alt={item.name}
+                          className="w-full h-full object-cover opacity-75 group-hover:opacity-90 transition"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent flex items-end p-1">
+                          <span className="text-[10px] font-bold text-white truncate drop-shadow">
+                            {item.name}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 </div>
 
-                <div className="flex flex-col sm:items-end gap-3 shrink-0">
-                  {/* BADGE 15% OFF */}
-                  <span className="self-end sm:self-end bg-[#F4D06F] text-slate-950 text-xs font-black px-2.5 py-0.5 rounded-full shadow-sm">
-                    15% OFF
-                  </span>
+                {/* LADO DIREITO: PREÇOS, DESCONTO E BOTÃO DOURADO */}
+                <div className="flex flex-col items-start lg:items-end gap-3 w-full lg:w-auto shrink-0 pt-2 lg:pt-0">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs text-slate-400 line-through">
+                      R$ 565,00
+                    </span>
+                    <span className="bg-[#3D2E14] text-amber-400 border border-amber-500/40 text-[11px] font-bold px-2 py-0.5 rounded-md shadow-xs">
+                      -15%
+                    </span>
+                  </div>
 
-                  {/* BOTÃO DOURADO ARREDONDADO */}
+                  <div className="text-3xl sm:text-4xl font-black text-white tracking-tight drop-shadow-md">
+                    R$ 480,00
+                  </div>
+
+                  {/* BOTÃO DOURADO BRILHOSO COM ÍCONE DE CARRINHO */}
                   <button
                     type="button"
                     onClick={() => {
@@ -591,9 +648,10 @@ export function IngressosPageShell({
                         setQty("diroma-acqua-park", (getQty("diroma-acqua-park") || 0) + 1)
                       }
                     }}
-                    className="w-full sm:w-auto px-6 sm:px-8 py-2.5 rounded-full bg-gradient-to-b from-[#E8CE7A] to-[#D4AF37] hover:from-[#EDD58C] hover:to-[#DFC04F] text-slate-950 font-black text-xs sm:text-sm shadow-md transition active:scale-95 text-center"
+                    className="w-full sm:w-auto px-7 py-3 rounded-xl bg-gradient-to-b from-[#FBBF24] via-[#F59E0B] to-[#D97706] hover:from-[#FCD34D] hover:to-[#F59E0B] text-slate-950 font-black text-sm shadow-[0_0_18px_rgba(245,158,11,0.45)] hover:shadow-[0_0_24px_rgba(245,158,11,0.65)] transition active:scale-95 flex items-center justify-center gap-2"
                   >
-                    Quero esse Combo!
+                    <span>🛒</span>
+                    <span>Quero esse Combo!</span>
                   </button>
                 </div>
               </div>
