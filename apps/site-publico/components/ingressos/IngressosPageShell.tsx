@@ -546,75 +546,41 @@ export function IngressosPageShell({
               ======================================================== */}
           <section className="lg:col-span-6 space-y-8">
             {/* ========================================================
-                4. O NOVO COMBO IA (DESIGN PREMIUM ESCURO/DOURADO - REQUISITO 4)
+                4. O NOVO COMBO IA (IDÊNTICO AO MOCKUP MEDIA_1796071045772.PNG)
                 ======================================================== */}
-            <div id="combo-ia" className="relative overflow-hidden rounded-2xl bg-slate-900 p-1 shadow-lg">
-              {/* Borda Animada Opcional (Efeito Premium) */}
-              <div className="absolute -inset-1 bg-gradient-to-r from-amber-300 via-amber-600 to-amber-300 opacity-20 blur"></div>
+            <div
+              id="combo-ia"
+              className="overflow-hidden rounded-2xl border border-sky-500/30 shadow-xl bg-gradient-to-r from-[#0C3B7C] via-[#0F4A99] to-[#0A2540]"
+            >
+              {/* TOPO DOURADO: COMBO IA — SUGESTÃO INTELIGENTE */}
+              <div className="bg-gradient-to-r from-[#D4AF37] via-[#E8CE7A] to-[#D4AF37] px-4 sm:px-6 py-2.5 flex items-center gap-2 text-slate-900 shadow-inner">
+                <span className="text-base">🤖</span>
+                <span className="font-extrabold text-xs sm:text-sm tracking-wide uppercase text-slate-900">
+                  COMBO IA — SUGESTÃO INTELIGENTE
+                </span>
+              </div>
 
-              <div className="relative flex flex-col sm:flex-row items-center justify-between gap-5 rounded-xl bg-slate-900 p-5 sm:p-6 border border-slate-700">
-                <div className="space-y-2">
-                  <div className="flex items-center gap-2 text-amber-400">
-                    <span className="text-lg">🤖</span>
-                    <span className="font-bold text-xs tracking-wide uppercase">
-                      Combo IA — Sugestão Inteligente
-                    </span>
-                    <span className="bg-sky-500/20 text-sky-300 text-[10px] font-bold px-2 py-0.5 rounded-full border border-sky-400/30">
-                      92% Match
-                    </span>
-                  </div>
-                  <h3 className="text-xl font-bold text-white leading-snug">
+              {/* CORPO AZUL COM TEXTOS, VALORES E BOTÃO DOURADO */}
+              <div className="p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="space-y-1">
+                  <h3 className="text-lg sm:text-2xl font-black text-white tracking-tight">
                     Combo 3 Parques — Semana Completa
                   </h3>
-                  <p className="text-xs text-slate-400 leading-relaxed">
-                    A IA analisou os parques e sugere a melhor combinação para 2 dias completos em Caldas e Rio Quente.
-                  </p>
-
-                  {/* MINI GRID 4 FOTOS DO COMBO */}
-                  <div className="grid grid-cols-4 gap-1.5 pt-2">
-                    <div className="relative h-12 rounded-lg overflow-hidden border border-white/10">
-                      <Image
-                        src="https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=200&h=150&fit=crop"
-                        alt="Hot Park"
-                        fill
-                        className="object-cover"
-                      />
-                    </div>
-                    <div className="relative h-12 rounded-lg overflow-hidden border border-white/10">
-                      <Image
-                        src="https://images.unsplash.com/photo-1576013551627-0cc20b96c2a7?w=200&h=150&fit=crop"
-                        alt="diRoma"
-                        fill
-                        className="object-cover"
-                      />
-                    </div>
-                    <div className="relative h-12 rounded-lg overflow-hidden border border-white/10">
-                      <Image
-                        src="https://images.unsplash.com/photo-1566073771259-6a8506099945?w=200&h=150&fit=crop"
-                        alt="Water Park"
-                        fill
-                        className="object-cover"
-                      />
-                    </div>
-                    <div className="relative h-12 rounded-lg overflow-hidden border border-white/10">
-                      <Image
-                        src="https://images.unsplash.com/photo-1544551763-46a013bb70d5?w=200&h=150&fit=crop"
-                        alt="Lagoa"
-                        fill
-                        className="object-cover"
-                      />
-                    </div>
+                  <div className="text-xs text-sky-200/80 line-through">
+                    R$ 560,00
+                  </div>
+                  <div className="text-2xl sm:text-3xl font-black text-[#F4D06F] drop-shadow-sm">
+                    R$ 480,00
                   </div>
                 </div>
 
-                <div className="flex flex-col sm:items-end gap-2 w-full sm:w-auto shrink-0 pt-2 sm:pt-0">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs text-slate-500 line-through">R$ 565,00</span>
-                    <span className="rounded bg-amber-400/20 px-2 py-0.5 text-xs font-bold text-amber-400">
-                      -15%
-                    </span>
-                  </div>
-                  <div className="text-2xl font-black text-white">R$ 480,00</div>
+                <div className="flex flex-col sm:items-end gap-3 shrink-0">
+                  {/* BADGE 15% OFF */}
+                  <span className="self-end sm:self-end bg-[#F4D06F] text-slate-950 text-xs font-black px-2.5 py-0.5 rounded-full shadow-sm">
+                    15% OFF
+                  </span>
+
+                  {/* BOTÃO DOURADO ARREDONDADO */}
                   <button
                     type="button"
                     onClick={() => {
@@ -625,9 +591,9 @@ export function IngressosPageShell({
                         setQty("diroma-acqua-park", (getQty("diroma-acqua-park") || 0) + 1)
                       }
                     }}
-                    className="w-full sm:w-auto rounded-lg bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 px-6 py-3 font-bold text-slate-900 shadow-md transition active:scale-95 flex items-center justify-center gap-2"
+                    className="w-full sm:w-auto px-6 sm:px-8 py-2.5 rounded-full bg-gradient-to-b from-[#E8CE7A] to-[#D4AF37] hover:from-[#EDD58C] hover:to-[#DFC04F] text-slate-950 font-black text-xs sm:text-sm shadow-md transition active:scale-95 text-center"
                   >
-                    <span>🛒 Quero esse Combo!</span>
+                    Quero esse Combo!
                   </button>
                 </div>
               </div>
