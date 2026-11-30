@@ -129,8 +129,9 @@ export function IngressosPageShell({
       {/* ========================================================
           1. HEADER OFICIAL ESCURO RSV RESERVEI360 COM CALDAS AI
           ======================================================== */}
-      <header className="bg-[#0F172A] text-white border-b border-slate-800 sticky top-0 z-50">
+      <header className="bg-[#0B132B] text-white border-b border-slate-800/80 sticky top-0 z-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+          {/* LOGO */}
           <div className="flex items-center gap-8">
             <Link href="/" className="flex items-center gap-2">
               <span className="text-xl sm:text-2xl font-black tracking-tight text-white flex items-center gap-1.5">
@@ -153,6 +154,7 @@ export function IngressosPageShell({
             </nav>
           </div>
 
+          {/* AÇÕES DIREITA */}
           <div className="flex items-center gap-3">
             <button
               type="button"
@@ -172,98 +174,146 @@ export function IngressosPageShell({
                 const el = document.getElementById("resumo-compra")
                 el?.scrollIntoView({ behavior: "smooth" })
               }}
-              className="inline-flex items-center gap-2 px-3 sm:px-4 py-2 rounded-lg bg-[#16A34A] hover:bg-green-700 text-white text-xs sm:text-sm font-bold shadow-md transition active:scale-95"
+              className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg bg-[#16A34A] hover:bg-green-700 text-white text-xs sm:text-sm font-bold shadow-md transition active:scale-95"
             >
-              <ShoppingBag className="w-4 h-4" />
-              <span>Ver ingressos ({summary.totalItems})</span>
+              <span>Ver ingressos</span>
             </button>
           </div>
         </div>
 
-        {/* BARRA DE PESQUISA FLUTUANTE CENTRAL */}
-        <div className="max-w-3xl mx-auto px-4 pb-4 -mb-6 relative z-10">
-          <div className="bg-white rounded-xl shadow-lg border border-slate-200 p-2 flex items-center gap-2 text-slate-700">
-            <span className="text-slate-400 ml-2">🔍</span>
+        {/* BARRA DE PESQUISA CENTRAL (EM CIMA DA BARRA DE CATEGORIAS) */}
+        <div className="max-w-3xl mx-auto px-4 pb-3 pt-1">
+          <div className="bg-white rounded-xl shadow-md border border-slate-200/90 py-1.5 px-3 flex items-center gap-2 text-slate-700">
+            <span className="text-slate-400 text-sm">🔍</span>
             <input
               type="text"
               placeholder="Busque parque, hotel, destino, endereço ou empreendimento"
               className="w-full text-xs sm:text-sm text-slate-800 placeholder-slate-400 outline-none bg-transparent"
             />
+            <div className="border-l border-slate-200 pl-2">
+              <button
+                type="button"
+                className="p-1 text-slate-500 hover:text-slate-800 flex items-center gap-1 text-xs"
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* 2. PÍLULA FLUTUANTE DE CATEGORIAS (EXATAMENTE COMO NO PRINT MEDIA_1796067577530.PNG) */}
+        <div className="relative -mb-6 z-20 max-w-5xl mx-auto px-2">
+          <div className="bg-white rounded-full shadow-lg border border-slate-200/90 px-3 py-1.5 flex items-center justify-between text-slate-700 text-xs select-none">
+            {/* SETA ESQUERDA */}
             <button
               type="button"
-              className="p-2 text-slate-500 hover:text-slate-800 border-l border-slate-200 text-xs"
+              className="w-6 h-6 rounded-full border border-slate-200 bg-white text-slate-400 hover:text-slate-700 hover:border-slate-300 flex items-center justify-center shrink-0"
             >
-              Filtros
+              <ChevronLeft className="w-3.5 h-3.5" />
+            </button>
+
+            {/* ITENS CENTRAIS */}
+            <div className="flex items-center gap-1 sm:gap-2 overflow-x-auto no-scrollbar px-1">
+              <button
+                type="button"
+                className="px-2.5 py-1 rounded-full text-slate-700 hover:bg-slate-50 flex items-center gap-1 font-medium whitespace-nowrap"
+              >
+                <span>🎡</span> Parques
+              </button>
+
+              {/* INGRESSOS ATIVO (FUNDO CINZA CLARO / BORDA SUAVE) */}
+              <button
+                type="button"
+                className="px-3 py-1 rounded-xl bg-slate-100 text-slate-900 flex items-center gap-1.5 font-bold shadow-xs whitespace-nowrap"
+              >
+                <span>🎟️</span> Ingressos
+              </button>
+
+              {/* HOTÉIS COM BADGE COMBINAR HOSPEDAGEM */}
+              <div className="relative flex items-center">
+                <span className="absolute -top-3 left-1/2 -translate-x-1/2 bg-[#EA580C] text-white text-[8px] font-black px-1.5 py-0.2 rounded-full uppercase tracking-tighter shadow-xs whitespace-nowrap">
+                  Combinar Hospedagem
+                </span>
+                <button
+                  type="button"
+                  className="px-2.5 py-1 rounded-full text-slate-700 hover:bg-slate-50 flex items-center gap-1 font-medium whitespace-nowrap"
+                >
+                  <span>🏨</span> Hotéis
+                </button>
+              </div>
+
+              <span className="text-slate-200 font-light">|</span>
+
+              <button
+                type="button"
+                className="px-2.5 py-1 rounded-full text-slate-700 hover:bg-slate-50 flex items-center gap-1 font-medium whitespace-nowrap"
+              >
+                <span>🚌</span> Excursões
+              </button>
+
+              <span className="text-slate-200 font-light">|</span>
+
+              <button
+                type="button"
+                className="px-2.5 py-1 rounded-full text-slate-700 hover:bg-slate-50 flex items-center gap-1 font-medium whitespace-nowrap"
+              >
+                <span>⭐</span> Atrações
+              </button>
+
+              <span className="text-slate-200 font-light">|</span>
+
+              {/* COMBOS COM BADGE UPGRADE / ECONOMIZE */}
+              <div className="relative flex items-center">
+                <span className="absolute -top-3 left-1/2 -translate-x-1/2 bg-[#EA580C] text-white text-[8px] font-black px-1.5 py-0.2 rounded-full uppercase tracking-tighter shadow-xs whitespace-nowrap">
+                  Upgrade / Economize
+                </span>
+                <button
+                  type="button"
+                  className="px-2.5 py-1 rounded-full text-slate-700 hover:bg-slate-50 flex items-center gap-1 font-medium whitespace-nowrap"
+                >
+                  <span>🎁</span> Combos
+                </button>
+              </div>
+
+              {/* MAIS DROPDOWN */}
+              <button
+                type="button"
+                className="px-2 py-1 text-slate-600 hover:text-slate-900 flex items-center gap-0.5 whitespace-nowrap"
+              >
+                Mais <ChevronDown className="w-3 h-3" />
+              </button>
+
+              {/* FILTROS */}
+              <button
+                type="button"
+                className="px-2 py-1 text-slate-600 hover:text-slate-900 whitespace-nowrap font-medium"
+              >
+                Filtros
+              </button>
+
+              {/* ME AJUDE A ESCOLHER PÍLULA */}
+              <button
+                type="button"
+                onClick={() => {
+                  const el = document.getElementById("me-ajude-escolher")
+                  el?.scrollIntoView({ behavior: "smooth" })
+                }}
+                className="px-3 py-1 rounded-full border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 whitespace-nowrap font-medium shadow-xs"
+              >
+                Me ajude a escolher
+              </button>
+            </div>
+
+            {/* SETA DIREITA */}
+            <button
+              type="button"
+              className="w-6 h-6 rounded-full border border-slate-200 bg-white text-slate-400 hover:text-slate-700 hover:border-slate-300 flex items-center justify-center shrink-0"
+            >
+              <ChevronRight className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>
       </header>
-
-      {/* ========================================================
-          2. CARROSSEL DE CATEGORIAS / PÍLULAS COM BADGES
-          ======================================================== */}
-      <div className="bg-white border-b border-slate-200 pt-8 pb-3 px-4 shadow-xs">
-        <div className="max-w-7xl mx-auto flex items-center justify-between gap-2 overflow-x-auto text-xs">
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              className="px-3.5 py-1.5 rounded-full border border-slate-200 font-medium text-slate-700 flex items-center gap-1.5"
-            >
-              🎪 Parques
-            </button>
-            <button
-              type="button"
-              className="px-3.5 py-1.5 rounded-full bg-slate-900 text-white font-bold flex items-center gap-1.5 shadow-sm"
-            >
-              🎟️ Ingressos
-            </button>
-            <div className="relative">
-              <span className="absolute -top-2.5 left-2 bg-[#EA580C] text-white text-[9px] font-black px-1.5 py-0.2 rounded-full uppercase tracking-tighter">
-                Combinar Hospedagem
-              </span>
-              <button
-                type="button"
-                className="px-3.5 py-1.5 rounded-full border border-slate-200 font-medium text-slate-700 flex items-center gap-1.5"
-              >
-                🏨 Hotéis
-              </button>
-            </div>
-            <button
-              type="button"
-              className="px-3.5 py-1.5 rounded-full border border-slate-200 font-medium text-slate-700 flex items-center gap-1.5"
-            >
-              🚌 Excursões
-            </button>
-            <button
-              type="button"
-              className="px-3.5 py-1.5 rounded-full border border-slate-200 font-medium text-slate-700 flex items-center gap-1.5"
-            >
-              ⭐ Atrações
-            </button>
-            <div className="relative">
-              <span className="absolute -top-2.5 left-2 bg-[#EA580C] text-white text-[9px] font-black px-1.5 py-0.2 rounded-full uppercase tracking-tighter">
-                Upgrade / Economize
-              </span>
-              <button
-                type="button"
-                className="px-3.5 py-1.5 rounded-full border border-slate-200 font-medium text-slate-700 flex items-center gap-1.5"
-              >
-                🎁 Combos
-              </button>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                const el = document.getElementById("me-ajude-escolher")
-                el?.scrollIntoView({ behavior: "smooth" })
-              }}
-              className="px-3.5 py-1.5 rounded-full border border-blue-200 bg-blue-50 text-blue-700 font-bold hover:bg-blue-100 flex items-center gap-1"
-            >
-              Me ajude a escolher
-            </button>
-          </div>
-        </div>
-      </div>
 
       {/* ========================================================
           3. BANNER HERO COM FOTO DOS TOBOÁGUAS & CARD FLUTUANTE
