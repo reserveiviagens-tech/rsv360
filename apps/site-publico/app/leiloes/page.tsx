@@ -174,7 +174,7 @@ function LeiloesClientContent() {
           image,
           price: typeof price === 'number' ? price : undefined,
           priceFormatted,
-          hotelId: hotel?.id,
+          hotelId: hotel?.id != null ? String(hotel.id) : undefined,
           linkUrl: `/leiloes/${item.id}`,
           status: item.status,
           rating: hotel?.rating,

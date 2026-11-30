@@ -159,7 +159,7 @@ export function useAuctionsQuery(filters?: AuctionFilters) {
             (Array.isArray(mapData) ? mapData : []).map((item: any) => [Number(item.id), { lat: Number(item.lat), lng: Number(item.lng) }])
           );
           
-          return auctionsList.map((auction) => {
+          return auctionsList.map((auction: Auction) => {
             const mapItem = mapDataMap.get(auction.id);
             return {
               ...auction,
@@ -199,23 +199,33 @@ export function useAuctions(filters?: AuctionFilters) {
  */
 export function useAuction(id: string | number) {
   const numericId = Number(id) || 0;
-  const { data: auction = null, isLoading: loading, error } = useQuery({
+  const { data: auction = null, isLoading: loading, error, refetch } = useQuery({
     queryKey: ['auction', numericId],
     queryFn: async (): Promise<Auction | null> => {
       const res = await fetch(`${API_BASE_URL}/api/v1/auctions/${numericId}`, { headers: getAuthHeaders() });
       if (res.status === 404) return null;
       if (!res.ok) throw new Error('Failed to fetch auction');
       const data = await res.json();
-      return sanitizeAuction(data);
+      const raw = data?.data || data;
+      return sanitizeAuction(raw);
     },
     enabled: numericId > 0,
-    staleTime: 60 * 1000,
+    staleTime: 3 * 1000,
+    refetchInterval: (query) => {
+      const current = query.state.data;
+      if (current && current.status === 'active') {
+        return 3000; // Polling rápido a cada 3 segundos em leilão ativo para sincronizar Anti-Sniping e lances de concorrentes
+      }
+      return false;
+    },
+    refetchIntervalInBackground: true,
   });
 
   return {
     auction,
     loading,
     error: error ? (error instanceof Error ? error.message : 'Unknown error') : null,
+    refetch,
   };
 }
 
@@ -224,7 +234,7 @@ export function useAuction(id: string | number) {
  */
 export function useBids(auctionId: string | number) {
   const numericId = Number(auctionId) || 0;
-  const { data: bids = [], isLoading: loading, error } = useQuery({
+  const { data: bids = [], isLoading: loading, error, refetch } = useQuery({
     queryKey: ['bids', numericId],
     queryFn: async (): Promise<Bid[]> => {
       const res = await fetch(`${API_BASE_URL}/api/v1/auctions/${numericId}/bids`, { headers: getAuthHeaders() });
@@ -234,13 +244,16 @@ export function useBids(auctionId: string | number) {
       return list.map(sanitizeBid);
     },
     enabled: numericId > 0,
-    staleTime: 30 * 1000,
+    staleTime: 3 * 1000,
+    refetchInterval: 3000,
+    refetchIntervalInBackground: true,
   });
 
   return {
     bids,
     loading,
     error: error ? (error instanceof Error ? error.message : 'Unknown error') : null,
+    refetch,
   };
 }
 
