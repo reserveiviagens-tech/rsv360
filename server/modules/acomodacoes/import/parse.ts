@@ -1,4 +1,4 @@
-import * as XLSX from 'xlsx';
+import ExcelJS from 'exceljs';
 import mammoth from 'mammoth';
 import {
   LLM_GATEWAY_HARD_MAX_TOKENS,
@@ -45,25 +45,77 @@ export function detectarFormato(
   return 'desconhecido';
 }
 
-export function parseExcel(buffer: Buffer, formato: 'xlsx' | 'csv' = 'xlsx'): Record<string, unknown>[] {
-  const workbook = XLSX.read(buffer, {
-    type: 'buffer',
-    raw: false,
-    cellDates: false,
-  });
-  const sheetName = workbook.SheetNames[0];
-  if (!sheetName) return [];
-
-  const sheet = workbook.Sheets[sheetName];
-  const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, {
-    defval: '',
-    raw: false,
-  });
-
-  if (formato === 'csv') {
-    return rows;
+function parseCsvSync(text: string): Record<string, unknown>[] {
+  const lines = text.split(/\r?\n/).filter((l) => l.trim().length > 0);
+  if (lines.length === 0) return [];
+  const headers = lines[0].split(',').map((h) => h.trim().replace(/^["']|["']$/g, ''));
+  const rows: Record<string, unknown>[] = [];
+  for (let i = 1; i < lines.length; i++) {
+    const cols = lines[i].split(',').map((c) => c.trim().replace(/^["']|["']$/g, ''));
+    const r: Record<string, unknown> = {};
+    for (let c = 0; c < headers.length; c++) {
+      const header = headers[c];
+      if (!header) continue;
+      const rawVal = cols[c] ?? '';
+      r[header] = rawVal;
+    }
+    rows.push(r);
   }
   return rows;
+}
+
+export async function parseExcelAsync(buffer: Buffer, formato: 'xlsx' | 'csv' = 'xlsx'): Promise<Record<string, unknown>[]> {
+  if (formato === 'csv') {
+    return parseCsvSync(buffer.toString('utf8'));
+  }
+
+  try {
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(buffer as any);
+    const worksheet = workbook.worksheets[0];
+    if (!worksheet) return [];
+
+    const headers: string[] = [];
+    worksheet.getRow(1).eachCell((cell, colNumber) => {
+      headers[colNumber] = String(cell.value ?? '').trim();
+    });
+
+    const rows: Record<string, unknown>[] = [];
+    worksheet.eachRow((row, rowNumber) => {
+      if (rowNumber === 1) return;
+      const item: Record<string, unknown> = {};
+      for (let c = 1; c < headers.length; c++) {
+        const header = headers[c];
+        if (!header) continue;
+        const cell = row.getCell(c);
+        let val = cell.value;
+        if (val && typeof val === 'object') {
+          if ('text' in val) val = (val as { text: unknown }).text;
+          else if ('result' in val) val = (val as { result: unknown }).result;
+        }
+        item[header] = val ?? '';
+      }
+      rows.push(item);
+    });
+    return rows;
+  } catch {
+    return [];
+  }
+}
+
+export function parseExcel(buffer: Buffer, formato: 'xlsx' | 'csv' = 'xlsx'): Record<string, unknown>[] {
+  if (formato === 'csv') {
+    return parseCsvSync(buffer.toString('utf8'));
+  }
+  try {
+    const xlsx = require('xlsx');
+    const workbook = xlsx.read(buffer, { type: 'buffer', raw: false, cellDates: false });
+    const sheetName = workbook.SheetNames[0];
+    if (!sheetName) return [];
+    return xlsx.utils.sheet_to_json(workbook.Sheets[sheetName], { defval: '', raw: false });
+  } catch {
+    return [];
+  }
 }
 
 async function extrairPdf(buffer: Buffer): Promise<string> {
@@ -197,7 +249,7 @@ export async function parseArquivo(
   const formato = detectarFormato(nomeArquivo, buffer);
 
   if (formato === 'xlsx' || formato === 'csv') {
-    return parseExcel(buffer, formato);
+    return parseExcelAsync(buffer, formato);
   }
 
   if (formato === 'docx' || formato === 'pdf' || formato === 'md') {
@@ -211,6 +263,7 @@ export async function parseArquivo(
 module.exports = {
   detectarFormato,
   parseExcel,
+  parseExcelAsync,
   extrairTexto,
   extrairViaLLM,
   parseArquivo,

@@ -69,7 +69,7 @@ export interface PaginatedResponse<T> {
 export const excursoesApi = {
   // Listar excursões com filtros e paginação
   getExcursoes: async (filters: ExcursaoFilters = {}): Promise<PaginatedResponse<Excursao>> => {
-    const response = await api.get<PaginatedResponse<Excursao>>('/api/v1/excursoes', filters);
+    const response = await api.get<PaginatedResponse<Excursao>>('/api/v1/excursoes', filters as unknown as Record<string, unknown>);
     // O api.get já retorna response.data, então response já é o objeto {success, data, pagination}
     // Se response tem a estrutura esperada, retornar diretamente
     if (response && typeof response === 'object' && 'data' in response) {
