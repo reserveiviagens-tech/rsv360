@@ -550,11 +550,8 @@ export function IngressosPageShell({
                 ======================================================== */}
             <div
               id="combo-ia"
-              className="relative overflow-hidden rounded-2xl bg-[#0D1527] p-5 sm:p-6 border-2 border-amber-400 shadow-[0_0_25px_rgba(251,191,36,0.25)] transition hover:shadow-[0_0_35px_rgba(251,191,36,0.4)]"
+              className="relative overflow-hidden rounded-2xl bg-[#0B132B] p-5 sm:p-6 gold-glow-card"
             >
-              {/* EFEITO DE BRILHO DOURADO SUAVE EM VOLTA */}
-              <div className="pointer-events-none absolute -inset-0.5 rounded-2xl bg-gradient-to-r from-amber-400/20 via-amber-200/10 to-amber-400/20 blur-sm -z-10" />
-
               <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-5">
                 {/* LADO ESQUERDO: HEADER IA, TÍTULO, DESCRIÇÃO E MINI-GRID 4 FOTOS */}
                 <div className="space-y-3 flex-1 min-w-0">
@@ -562,12 +559,12 @@ export function IngressosPageShell({
                   <div className="flex items-center gap-3 flex-wrap">
                     <div className="flex items-center gap-1.5">
                       <span className="text-lg">🤖</span>
-                      <span className="font-extrabold text-xs tracking-wider uppercase text-amber-400">
+                      <span className="font-extrabold text-xs tracking-wider uppercase text-amber-400 drop-shadow">
                         COMBO IA — SUGESTÃO INTELIGENTE
                       </span>
                     </div>
 
-                    <span className="px-2.5 py-0.5 rounded-full border border-sky-400/40 bg-sky-950/60 text-sky-400 text-[10px] font-bold tracking-tight">
+                    <span className="px-2.5 py-0.5 rounded-full border border-sky-400/50 bg-sky-950/80 text-sky-300 text-[10px] font-bold tracking-tight">
                       92% Match
                     </span>
                   </div>
@@ -604,15 +601,15 @@ export function IngressosPageShell({
                     ].map((item) => (
                       <div
                         key={item.name}
-                        className="group relative h-14 rounded-xl overflow-hidden border border-amber-400/80 shadow-[0_0_8px_rgba(251,191,36,0.3)] bg-slate-900 transition hover:scale-105 hover:border-amber-300 hover:shadow-[0_0_14px_rgba(251,191,36,0.6)]"
+                        className="group relative h-14 rounded-xl overflow-hidden gold-image-frame bg-slate-900"
                       >
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={item.img}
                           alt={item.name}
-                          className="w-full h-full object-cover opacity-75 group-hover:opacity-90 transition"
+                          className="w-full h-full object-cover opacity-80 group-hover:opacity-100 transition duration-200"
                         />
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent flex items-end p-1">
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent flex items-end p-1">
                           <span className="text-[10px] font-bold text-white truncate drop-shadow">
                             {item.name}
                           </span>
@@ -628,7 +625,7 @@ export function IngressosPageShell({
                     <span className="text-xs text-slate-400 line-through">
                       R$ 565,00
                     </span>
-                    <span className="bg-[#3D2E14] text-amber-400 border border-amber-500/40 text-[11px] font-bold px-2 py-0.5 rounded-md shadow-xs">
+                    <span className="gold-badge-off text-[11px] px-2.5 py-0.5 rounded-md">
                       -15%
                     </span>
                   </div>
@@ -648,7 +645,7 @@ export function IngressosPageShell({
                         setQty("diroma-acqua-park", (getQty("diroma-acqua-park") || 0) + 1)
                       }
                     }}
-                    className="w-full sm:w-auto px-7 py-3 rounded-xl bg-gradient-to-b from-[#FBBF24] via-[#F59E0B] to-[#D97706] hover:from-[#FCD34D] hover:to-[#F59E0B] text-slate-950 font-black text-sm shadow-[0_0_18px_rgba(245,158,11,0.45)] hover:shadow-[0_0_24px_rgba(245,158,11,0.65)] transition active:scale-95 flex items-center justify-center gap-2"
+                    className="w-full sm:w-auto px-7 py-3 rounded-xl gold-btn-shiny text-sm active:scale-95 flex items-center justify-center gap-2 cursor-pointer"
                   >
                     <span>🛒</span>
                     <span>Quero esse Combo!</span>
