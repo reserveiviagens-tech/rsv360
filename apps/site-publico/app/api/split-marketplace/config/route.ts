@@ -25,15 +25,18 @@ export async function GET(request: NextRequest) {
     }
 
     const { searchParams } = new URL(request.url);
-    const type = searchParams.get('type');
-    const property_id = searchParams.get('property_id');
-    const status = searchParams.get('status');
+    const rawType = searchParams.get('type');
+    const safeType = rawType && /^[a-zA-Z0-9_-]{1,64}$/.test(rawType) ? rawType : undefined;
+    const rawPropId = searchParams.get('property_id');
+    const safePropertyId = rawPropId && /^\d{1,10}$/.test(rawPropId) ? parseInt(rawPropId, 10) : undefined;
+    const rawStatus = searchParams.get('status');
+    const safeStatus = rawStatus && /^[a-zA-Z0-9_-]{1,32}$/.test(rawStatus) ? rawStatus : undefined;
 
     const [receivers, rules] = await Promise.all([
       listReceivers({
-        type: type || undefined,
-        property_id: property_id ? parseInt(property_id) : undefined,
-        status: status || undefined,
+        type: safeType,
+        property_id: safePropertyId,
+        status: safeStatus,
       }),
       getSplitRules(),
     ]);

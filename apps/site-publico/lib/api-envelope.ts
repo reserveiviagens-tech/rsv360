@@ -23,10 +23,11 @@ export function createApiEnvelope<T>(
   error: string | null = null,
   meta?: Partial<ApiMeta> & Record<string, unknown>,
 ): ApiEnvelope<T> {
+  const safeError = typeof error === 'string' ? error.slice(0, 500) : null;
   return {
-    success: error === null,
+    success: safeError === null,
     data,
-    error,
+    error: safeError,
     meta: {
       timestamp: meta?.timestamp || new Date().toISOString(),
       version: meta?.version || '1.0.0',
@@ -43,7 +44,16 @@ export function apiSuccess<T>(
   meta?: Partial<ApiMeta> & Record<string, unknown>,
   init?: ResponseInit,
 ): NextResponse<ApiEnvelope<T>> {
-  return NextResponse.json(createApiEnvelope(data, null, meta), init);
+  const envelope = createApiEnvelope(data, null, meta);
+  const status = init?.status ?? 200;
+  return new NextResponse(JSON.stringify(envelope), {
+    status,
+    ...init,
+    headers: {
+      'content-type': 'application/json',
+      ...(init?.headers || {}),
+    },
+  }) as NextResponse<ApiEnvelope<T>>;
 }
 
 /**
@@ -55,8 +65,14 @@ export function apiError(
   meta?: Partial<ApiMeta> & Record<string, unknown>,
   init?: Omit<ResponseInit, 'status'>,
 ): NextResponse<ApiEnvelope<null>> {
-  return NextResponse.json(createApiEnvelope(null, error, meta), {
+  const safeMessage = typeof error === 'string' ? error.slice(0, 500) : 'Erro na requisição';
+  const envelope = createApiEnvelope(null, safeMessage, meta);
+  return new NextResponse(JSON.stringify(envelope), {
     status,
     ...init,
-  });
+    headers: {
+      'content-type': 'application/json',
+      ...(init?.headers || {}),
+    },
+  }) as NextResponse<ApiEnvelope<null>>;
 }
