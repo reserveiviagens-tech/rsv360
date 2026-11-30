@@ -179,7 +179,7 @@ export const accommodationsApi = {
 export const searchApi = {
   // Buscar acomodações disponíveis
   search: async (filters: AccommodationSearchFilters) => {
-    const response = await api.get<AccommodationSearchResult[]>('/api/v1/search', filters);
+    const response = await api.get<AccommodationSearchResult[]>('/api/v1/search', filters as unknown as Record<string, unknown>);
     return response;
   },
 

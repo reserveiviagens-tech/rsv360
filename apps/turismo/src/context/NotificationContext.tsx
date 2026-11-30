@@ -220,7 +220,8 @@ export const NotificationProvider: React.FC<NotificationProviderProps> = ({ chil
         dispatch({ type: 'MARK_AS_READ', payload: notificationId });
       });
 
-      webSocketService.on('booking:created', (booking: BookingEvent) => {
+      webSocketService.on('booking:created', (rawBooking: unknown) => {
+        const booking = rawBooking as BookingEvent;
         const notification: NotificationData = {
           id: `booking_${booking.id}`,
           type: 'booking',
@@ -235,7 +236,8 @@ export const NotificationProvider: React.FC<NotificationProviderProps> = ({ chil
         dispatch({ type: 'ADD_NOTIFICATION', payload: notification });
       });
 
-      webSocketService.on('payment:received', (payment: PaymentEvent) => {
+      webSocketService.on('payment:received', (rawPayment: unknown) => {
+        const payment = rawPayment as PaymentEvent;
         const notification: NotificationData = {
           id: `payment_${payment.id}`,
           type: 'payment',
@@ -250,7 +252,8 @@ export const NotificationProvider: React.FC<NotificationProviderProps> = ({ chil
         dispatch({ type: 'ADD_NOTIFICATION', payload: notification });
       });
 
-      webSocketService.on('customer:message', (message: CustomerMessageEvent) => {
+      webSocketService.on('customer:message', (rawMessage: unknown) => {
+        const message = rawMessage as CustomerMessageEvent;
         const notification: NotificationData = {
           id: `message_${message.id}`,
           type: 'customer',
@@ -265,7 +268,8 @@ export const NotificationProvider: React.FC<NotificationProviderProps> = ({ chil
         dispatch({ type: 'ADD_NOTIFICATION', payload: notification });
       });
 
-      webSocketService.on('system:alert', (alert: SystemAlertEvent) => {
+      webSocketService.on('system:alert', (rawAlert: unknown) => {
+        const alert = rawAlert as SystemAlertEvent;
         const notification: NotificationData = {
           id: `alert_${alert.id}`,
           type: 'system',
