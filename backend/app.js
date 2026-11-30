@@ -98,6 +98,14 @@ async function createApp() {
   registerDeadModuleStubs(app);
 
   try {
+    const { registerAcomodacoesModule } = require('../server/modules/acomodacoes');
+    registerAcomodacoesModule(app);
+    console.log('[MODULE] Acomodações + Motor de Hotéis (Onda 5/6) carregado ✓');
+  } catch (err) {
+    console.warn('[MODULE] Acomodações/Hotéis não disponível:', err.message);
+  }
+
+  try {
     const housekeepingModule = require('../server/modules/housekeeping');
     housekeepingModule.registerHousekeepingModule(app);
     console.log('[MODULE] Housekeeping carregado ✓');
