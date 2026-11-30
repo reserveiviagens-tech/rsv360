@@ -30,3 +30,6 @@ export * from './cotacao/montar-roteiro-dia.js';
 export * from './cotacao/roteiro-slots.js';
 export * from './cotacao/roteiro-narrativa.js';
 export * from './cotacao/roteiro-inteligente.mapper.js';
+export * from './carteira/csv-importer.service.js';
+export * from './propostas/proposta-rio-quente.service.js';
+export * from './api/envelope.js';
