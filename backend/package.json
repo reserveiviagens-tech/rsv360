@@ -14,6 +14,7 @@
     "validate:no-dynamic-relative-import": "node scripts/validate-no-dynamic-relative-import.mjs",
     "seed": "tsx src/db/seed.ts",
     "sync:empreendimentos": "tsx scripts/sync-empreendimentos-caldas.mjs",
+    "migrate:hotels-website-content": "tsx scripts/migrate-hotels-website-content.ts",
     "seed:conta-inventario": "node scripts/seed-conta-inventario.mjs",
     "seed:calendario-10-anos": "tsx scripts/seed-calendario-10-anos.ts",
     "import:feriados-api": "tsx scripts/import-feriados-api.ts",
