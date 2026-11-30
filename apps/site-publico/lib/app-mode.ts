@@ -38,6 +38,10 @@ const LAB_ROUTE_PREFIXES = [
   '/proposta',
   '/cotacao',
   '/roteiro',
+  // Ingressos Onda 4 Shell Moderno & Leilões
+  '/ingressos',
+  '/leiloes',
+  '/marketplace',
   // Anúncio público por slug personalizado (anfitrião)
   '/h',
 ] as const;
