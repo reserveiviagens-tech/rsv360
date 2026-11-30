@@ -18,6 +18,9 @@ const listHotelsQuerySchema = z.object({
   search: z.string().optional(),
   page: z.coerce.number().int().positive().optional().default(1),
   limit: z.coerce.number().int().positive().max(100).optional().default(20),
+  latitude: z.coerce.number().optional(),
+  longitude: z.coerce.number().optional(),
+  radiusKm: z.coerce.number().positive().optional(),
 });
 
 const quoteBodySchema = z.object({
