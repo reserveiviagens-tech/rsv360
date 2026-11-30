@@ -1,9 +1,7 @@
 /**
- * API Envelope Helpers para Next.js App Router (Route Handlers)
+ * API Envelope Helpers para Next.js Route Handlers (Web Fetch standard)
  * Issue #33 — Marketplace Envelope: padronizar contrato API { success, data, error, meta }
  */
-
-import { NextResponse } from 'next/server';
 
 export interface ApiMeta {
   timestamp: string;
@@ -43,17 +41,17 @@ export function apiSuccess<T>(
   data: T,
   meta?: Partial<ApiMeta> & Record<string, unknown>,
   init?: ResponseInit,
-): NextResponse<ApiEnvelope<T>> {
+): Response {
   const envelope = createApiEnvelope(data, null, meta);
   const status = init?.status ?? 200;
-  return new NextResponse(JSON.stringify(envelope), {
+  return new Response(JSON.stringify(envelope), {
     status,
     ...init,
     headers: {
       'content-type': 'application/json',
       ...(init?.headers || {}),
     },
-  }) as NextResponse<ApiEnvelope<T>>;
+  });
 }
 
 /**
@@ -64,15 +62,15 @@ export function apiError(
   status: number = 400,
   meta?: Partial<ApiMeta> & Record<string, unknown>,
   init?: Omit<ResponseInit, 'status'>,
-): NextResponse<ApiEnvelope<null>> {
+): Response {
   const safeMessage = typeof error === 'string' ? error.slice(0, 500) : 'Erro na requisição';
   const envelope = createApiEnvelope(null, safeMessage, meta);
-  return new NextResponse(JSON.stringify(envelope), {
+  return new Response(JSON.stringify(envelope), {
     status,
     ...init,
     headers: {
       'content-type': 'application/json',
       ...(init?.headers || {}),
     },
-  }) as NextResponse<ApiEnvelope<null>>;
+  });
 }
