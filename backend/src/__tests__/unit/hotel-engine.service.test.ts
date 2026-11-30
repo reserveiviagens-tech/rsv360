@@ -134,10 +134,40 @@ describe('Hotel Engine Service (Onda 5)', () => {
       });
 
       expect(quote.stay.nights).toBe(2);
-      expect(quote.pricing.grossTotalCents).toBe(40000); // 2 * 200 = 400.00
+      // Dezembro possui multiplicador sazonal de alta temporada (1.30x): 2 * 200 * 1.30 = 520.00 (52000 centavos)
+      expect(quote.pricing.grossTotalCents).toBe(52000);
+      expect(quote.pricing.seasonalMultiplier).toBe(1.30);
+      expect(quote.pricing.seasonName).toBe('alta_temporada');
       expect(quote.partnerSplit.hasCommercialPartner).toBe(false);
       expect(quote.partnerSplit.partnerShareCents).toBe(0);
-      expect(quote.partnerSplit.platformShareCents).toBe(40000);
+      expect(quote.partnerSplit.platformShareCents).toBe(52000);
     });
   });
+
+  describe('Onda 6: Busca Geoespacial (Haversine) e Sazonalidade', () => {
+    it('calcula distancia Haversine com precisao entre dois pontos conhecidos', async () => {
+      const { calculateHaversineDistanceKm } = await import('../../../../server/modules/acomodacoes/services/hotel-engine.service');
+      // Coordenadas: Praca Primavera Caldas Novas (-17.7444, -48.6258) e Hot Park Rio Quente (-17.7778, -48.7611)
+      const distance = calculateHaversineDistanceKm(-17.7444, -48.6258, -17.7778, -48.7611);
+      expect(distance).toBeGreaterThan(14.0);
+      expect(distance).toBeLessThan(15.5);
+    });
+
+    it('aplica multiplicadores de sazonalidade corretos conforme o mes', async () => {
+      const { getSeasonalMultiplier } = await import('../../../../server/modules/acomodacoes/services/hotel-engine.service');
+      
+      const altaDezembro = getSeasonalMultiplier(new Date('2026-12-15'));
+      expect(altaDezembro.multiplier).toBe(1.30);
+      expect(altaDezembro.seasonName).toBe('alta_temporada');
+
+      const mediaOutubro = getSeasonalMultiplier(new Date('2026-10-10'));
+      expect(mediaOutubro.multiplier).toBe(1.15);
+      expect(mediaOutubro.seasonName).toBe('media_temporada');
+
+      const baixaNovembro = getSeasonalMultiplier(new Date('2026-11-20'));
+      expect(baixaNovembro.multiplier).toBe(1.0);
+      expect(baixaNovembro.seasonName).toBe('baixa_temporada');
+    });
+  });
+
 });

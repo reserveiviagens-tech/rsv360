@@ -20,12 +20,38 @@ import {
   isPeaEffectiveAt,
 } from '../../partners/services/partner-commercial-terms.util';
 
+
+/**
+ * Haversine formula para calcular distancia em km entre dois pontos geograficos
+ */
+export function calculateHaversineDistanceKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const R = 6371;
+  const dLat = ((lat2 - lat1) * Math.PI) / 180;
+  const dLon = ((lon2 - lon1) * Math.PI) / 180;
+  const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return Math.round(R * c * 100) / 100;
+}
+
+/**
+ * Calculador de multiplicador sazonal baseado em alta/baixa temporada de turismo
+ */
+export function getSeasonalMultiplier(checkInDate: Date): { multiplier: number; seasonName: string } {
+  const month = checkInDate.getMonth() + 1;
+  if (month === 12 || month === 1 || month === 7) return { multiplier: 1.30, seasonName: 'alta_temporada' };
+  if (month === 2 || month === 10) return { multiplier: 1.15, seasonName: 'media_temporada' };
+  return { multiplier: 1.0, seasonName: 'baixa_temporada' };
+}
+
 export interface HotelCatalogQuery {
   cidade?: string;
   status?: string;
   search?: string;
   page?: number;
   limit?: number;
+  latitude?: number;
+  longitude?: number;
+  radiusKm?: number;
 }
 
 export interface HotelPartnerSummary {
@@ -60,6 +86,7 @@ export interface HotelCatalogItem {
   precoMinimoDiaria: number | null;
   precoMaximoDiaria: number | null;
   partnerSummary?: HotelPartnerSummary | null;
+  distanceKm?: number | null;
 }
 
 export interface HotelBookingQuoteInput {
@@ -95,6 +122,8 @@ export interface HotelBookingQuoteResult {
     nights: number;
     grossTotalCents: number;
     currency: string;
+    seasonalMultiplier?: number;
+    seasonName?: string;
   };
   partnerSplit: {
     hasCommercialPartner: boolean;
@@ -277,11 +306,17 @@ export class HotelEngineService {
         precoMinimoDiaria: stats?.min ?? null,
         precoMaximoDiaria: stats?.max ?? null,
         partnerSummary: partnerMap.get(r.id) || null,
+        distanceKm: (query.latitude != null && query.longitude != null && r.metadata && (r.metadata as any).latitude != null && (r.metadata as any).longitude != null)
+          ? calculateHaversineDistanceKm(query.latitude, query.longitude, Number((r.metadata as any).latitude), Number((r.metadata as any).longitude))
+          : null,
       };
     });
 
+    const filteredItems = (query.radiusKm != null && query.latitude != null && query.longitude != null)
+      ? items.filter((it) => it.distanceKm != null && it.distanceKm <= (query.radiusKm as number))
+      : items;
     return {
-      items,
+      items: filteredItems,
       pagination: {
         page,
         limit,
@@ -428,7 +463,8 @@ export class HotelEngineService {
     const diffMs = dOut.getTime() - dIn.getTime();
     const nights = Math.max(1, Math.round(diffMs / (1000 * 60 * 60 * 24)));
 
-    const grossTotalCents = dailyRateCents * nights;
+    const seasonal = getSeasonalMultiplier(dIn);
+    const grossTotalCents = Math.round(dailyRateCents * nights * seasonal.multiplier);
 
     let partnerShareCents = 0;
     let rateBps = 0;
@@ -483,6 +519,8 @@ export class HotelEngineService {
         pricePerNightCents: dailyRateCents,
         nights,
         grossTotalCents,
+        seasonalMultiplier: seasonal.multiplier,
+        seasonName: seasonal.seasonName,
         currency: 'BRL',
       },
       partnerSplit: {
