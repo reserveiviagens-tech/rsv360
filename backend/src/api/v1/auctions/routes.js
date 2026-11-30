@@ -75,7 +75,13 @@ router.get('/active', async (req, res) => {
   try {
     const data = await listActiveAuctions({
       enterprise_id: req.query.enterprise_id,
+      property_id: req.query.property_id,
+      accommodation_id: req.query.accommodation_id,
       search: req.query.search,
+      minPrice: req.query.minPrice,
+      maxPrice: req.query.maxPrice,
+      checkIn: req.query.checkIn,
+      checkOut: req.query.checkOut,
     });
     return res.json(data);
   } catch (error) {
