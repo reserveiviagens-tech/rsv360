@@ -51,3 +51,4 @@ export * from './crm-lintel';
 export * from './crm-rental-sign';
 export * from './affiliates';
 export * from './website-content';
+export * from './auctions';
