@@ -44,9 +44,7 @@ const LAB_ROUTE_PREFIXES = [
 
 /** Theater / mock surfaces — hidden from APP_MODE=public (Aruanda C4). */
 const THEATER_ROUTE_PREFIXES = [
-  '/leiloes',
   '/insurance',
-  '/marketplace',
   '/ui-demo',
   '/admin/ui-demo',
   '/admin/pwa-demo',
