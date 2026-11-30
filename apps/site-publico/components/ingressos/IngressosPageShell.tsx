@@ -50,7 +50,7 @@ const PARTNER_HOTELS = [
     name: "Hotel diRoma Fiori",
     location: "Caldas Novas â€¢ 1.2km do centro",
     rating: "4.8",
-    reviews: "1.420 avaliaÃ§Ãµes",
+    reviews: "1.420 avaliações",
     features: "Parque aquÃ¡tico privativo incluso",
     price: "R$ 380",
     period: "/noite",
@@ -60,17 +60,17 @@ const PARTNER_HOTELS = [
     name: "L'acqua DiRoma",
     location: "Caldas Novas â€¢ Jardins DiRoma",
     rating: "4.9",
-    reviews: "2.100 avaliaÃ§Ãµes",
+    reviews: "2.100 avaliações",
     features: "Parque Jardins Acqua Park 24h",
     price: "R$ 420",
     period: "/noite",
     image: "https://images.unsplash.com/photo-1582719508461-905c673771fd?w=500&h=300&fit=crop",
   },
   {
-    name: "Resort NÃ¡utico",
+    name: "Resort Náutico",
     location: "Lago CorumbÃ¡ â€¢ Frente ao lago",
     rating: "4.7",
-    reviews: "890 avaliaÃ§Ãµes",
+    reviews: "890 avaliações",
     features: "Passeios de barco e piscinas de borda infinita",
     price: "R$ 510",
     period: "/noite",
@@ -126,41 +126,29 @@ export function IngressosPageShell({
       data-rsv-ingressos-shell
       className="min-h-screen bg-[#F8FAFC] text-slate-800 antialiased font-sans"
     >
-      {/* 1. BARRA SUPERIOR DE URGÃŠNCIA */}
-      <div className="bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 text-white text-xs sm:text-sm font-semibold py-2 px-4 shadow-sm flex flex-wrap items-center justify-center gap-3 sm:gap-6 text-center">
-        <span className="flex items-center gap-1.5 bg-black/20 px-2.5 py-0.5 rounded-full">
-          <Clock className="animate-spin text-white" /> PreÃ§o especial por mais{" "}
-          <strong className="tracking-wider">{formatTimer(urgencySeconds)}</strong>
-        </span>
-        <span className="hidden md:flex items-center gap-1.5">
-          <Flame className="text-yellow-300" /> 16 pessoas vendo ingressos agora
-        </span>
-        <span className="flex items-center gap-1 text-white/95">
-          <UserCheck /> Camila de BH reservou hÃ¡ 3 min
-        </span>
-      </div>
-
-      {/* 2. HEADER NAVEGAÃ‡ÃƒO COMPLETA */}
-      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200">
+      {/* ========================================================
+          1. HEADER OFICIAL ESCURO RSV RESERVEI360 COM CALDAS AI
+          ======================================================== */}
+      <header className="bg-[#0F172A] text-white border-b border-slate-800 sticky top-0 z-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-8">
             <Link href="/" className="flex items-center gap-2">
-              <span className="text-2xl font-black tracking-tight text-blue-900">
-                Reservei<span className="text-amber-500">360</span>
+              <span className="text-xl sm:text-2xl font-black tracking-tight text-white flex items-center gap-1.5">
+                <span className="text-[#38BDF8]">RSV</span> Reservei<span className="text-amber-400">360</span>
               </span>
             </Link>
-            <nav className="hidden lg:flex items-center gap-6 text-sm font-medium text-slate-600">
-              <a href="#destinos" className="text-blue-600 hover:text-blue-700 transition font-bold">
+            <nav className="hidden lg:flex items-center gap-6 text-sm font-medium text-slate-300">
+              <Link href="/ingressos" className="text-white font-bold hover:text-white transition">
                 Parques
-              </a>
-              <a href="#combo-ia" className="hover:text-blue-600 transition">
+              </Link>
+              <a href="#combo-ia" className="hover:text-white transition">
                 Combos
               </a>
-              <a href="#hoteis" className="hover:text-blue-600 transition">
-                HotÃ©is
-              </a>
-              <a href="#meia-entrada" className="hover:text-blue-600 transition">
-                DÃºvidas
+              <Link href="/marketplace" className="hover:text-white transition">
+                Hotéis
+              </Link>
+              <a href="#duvidas" className="hover:text-white transition">
+                Dúvidas
               </a>
             </nav>
           </div>
@@ -168,54 +156,212 @@ export function IngressosPageShell({
           <div className="flex items-center gap-3">
             <button
               type="button"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-blue-50 text-blue-700 text-xs sm:text-sm font-semibold border border-blue-200 hover:bg-blue-100 transition shadow-sm"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#0284C7] text-white text-xs sm:text-sm font-semibold hover:bg-sky-600 transition shadow-sm"
             >
-              <span>ðŸ¤–</span> Caldas AI
+              <span>🤖</span> Caldas AI
             </button>
+            <Link
+              href="/login"
+              className="hidden sm:inline-flex px-3.5 py-1.5 rounded-lg border border-slate-700 text-xs sm:text-sm font-semibold text-slate-200 hover:bg-slate-800 transition"
+            >
+              Log in
+            </Link>
             <button
               type="button"
               onClick={() => {
                 const el = document.getElementById("resumo-compra")
                 el?.scrollIntoView({ behavior: "smooth" })
               }}
-              className="inline-flex items-center gap-2 px-3 sm:px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs sm:text-sm font-bold shadow-md shadow-amber-500/20 transition active:scale-95"
+              className="inline-flex items-center gap-2 px-3 sm:px-4 py-2 rounded-lg bg-[#16A34A] hover:bg-green-700 text-white text-xs sm:text-sm font-bold shadow-md transition active:scale-95"
             >
-              <ShoppingBag />
-              <span>Checkout ({summary.totalItems})</span>
+              <ShoppingBag className="w-4 h-4" />
+              <span>Ver ingressos ({summary.totalItems})</span>
+            </button>
+          </div>
+        </div>
+
+        {/* BARRA DE PESQUISA FLUTUANTE CENTRAL */}
+        <div className="max-w-3xl mx-auto px-4 pb-4 -mb-6 relative z-10">
+          <div className="bg-white rounded-xl shadow-lg border border-slate-200 p-2 flex items-center gap-2 text-slate-700">
+            <span className="text-slate-400 ml-2">🔍</span>
+            <input
+              type="text"
+              placeholder="Busque parque, hotel, destino, endereço ou empreendimento"
+              className="w-full text-xs sm:text-sm text-slate-800 placeholder-slate-400 outline-none bg-transparent"
+            />
+            <button
+              type="button"
+              className="p-2 text-slate-500 hover:text-slate-800 border-l border-slate-200 text-xs"
+            >
+              Filtros
             </button>
           </div>
         </div>
       </header>
 
-      {/* 3. HERO / CABEÃ‡ALHO DA SEÃ‡ÃƒO */}
-      <div className="bg-gradient-to-b from-blue-900 via-blue-950 to-slate-900 text-white pt-8 pb-12 px-4">
-        <div className="max-w-7xl mx-auto">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
-            <div>
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/20 border border-blue-400/30 text-blue-300 text-xs font-semibold uppercase tracking-wider mb-3">
-                <Zap className="text-amber-400" /> Tarifas Oficiais Garantidas
-              </div>
-              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight">
-                Ingressos para Parques AquÃ¡ticos
-              </h1>
-              <p className="mt-2 text-slate-300 text-sm sm:text-base max-w-2xl">
-                Hot Park, diRoma Acqua Park, Water Park e muito mais. Economize em combos inteligentes e
-                receba o voucher no WhatsApp instantaneamente.
-              </p>
+      {/* ========================================================
+          2. CARROSSEL DE CATEGORIAS / PÍLULAS COM BADGES
+          ======================================================== */}
+      <div className="bg-white border-b border-slate-200 pt-8 pb-3 px-4 shadow-xs">
+        <div className="max-w-7xl mx-auto flex items-center justify-between gap-2 overflow-x-auto text-xs">
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              className="px-3.5 py-1.5 rounded-full border border-slate-200 font-medium text-slate-700 flex items-center gap-1.5"
+            >
+              🎪 Parques
+            </button>
+            <button
+              type="button"
+              className="px-3.5 py-1.5 rounded-full bg-slate-900 text-white font-bold flex items-center gap-1.5 shadow-sm"
+            >
+              🎟️ Ingressos
+            </button>
+            <div className="relative">
+              <span className="absolute -top-2.5 left-2 bg-[#EA580C] text-white text-[9px] font-black px-1.5 py-0.2 rounded-full uppercase tracking-tighter">
+                Combinar Hospedagem
+              </span>
+              <button
+                type="button"
+                className="px-3.5 py-1.5 rounded-full border border-slate-200 font-medium text-slate-700 flex items-center gap-1.5"
+              >
+                🏨 Hotéis
+              </button>
             </div>
-            <div className="flex items-center gap-4 bg-white/10 backdrop-blur-md p-3.5 rounded-2xl border border-white/10 self-start md:self-auto">
-              <div className="text-amber-400 text-2xl font-black">4.9 â˜…</div>
-              <div className="text-xs text-slate-200 leading-tight">
-                <strong>+48.000 clientes</strong>
-                <br />
-                satisfeitos em 2026
+            <button
+              type="button"
+              className="px-3.5 py-1.5 rounded-full border border-slate-200 font-medium text-slate-700 flex items-center gap-1.5"
+            >
+              🚌 Excursões
+            </button>
+            <button
+              type="button"
+              className="px-3.5 py-1.5 rounded-full border border-slate-200 font-medium text-slate-700 flex items-center gap-1.5"
+            >
+              ⭐ Atrações
+            </button>
+            <div className="relative">
+              <span className="absolute -top-2.5 left-2 bg-[#EA580C] text-white text-[9px] font-black px-1.5 py-0.2 rounded-full uppercase tracking-tighter">
+                Upgrade / Economize
+              </span>
+              <button
+                type="button"
+                className="px-3.5 py-1.5 rounded-full border border-slate-200 font-medium text-slate-700 flex items-center gap-1.5"
+              >
+                🎁 Combos
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                const el = document.getElementById("me-ajude-escolher")
+                el?.scrollIntoView({ behavior: "smooth" })
+              }}
+              className="px-3.5 py-1.5 rounded-full border border-blue-200 bg-blue-50 text-blue-700 font-bold hover:bg-blue-100 flex items-center gap-1"
+            >
+              Me ajude a escolher
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* ========================================================
+          3. BANNER HERO COM FOTO DOS TOBOÁGUAS & CARD FLUTUANTE
+          ======================================================== */}
+      <div className="relative bg-slate-900 overflow-hidden">
+        <div className="relative h-72 sm:h-96 w-full">
+          <Image
+            src="https://images.unsplash.com/photo-1576013551627-0cc20b96c2a7?w=1600&h=800&fit=crop"
+            alt="Parques Aquáticos Caldas Novas e Rio Quente"
+            fill
+            priority
+            className="object-cover opacity-85"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-900/40 to-black/50" />
+        </div>
+
+        <div className="absolute inset-0 flex flex-col justify-between max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
+          <div>
+            <h1 className="text-3xl sm:text-5xl font-black text-white tracking-tight drop-shadow-md">
+              Ingressos para Parques
+            </h1>
+            <p className="mt-2 text-base sm:text-lg font-medium text-slate-200 drop-shadow">
+              Até 25% OFF + Entrada prioritária
+            </p>
+            <div className="mt-3 inline-flex items-center gap-1.5 bg-[#EA580C] text-white text-xs font-bold px-3 py-1 rounded-full shadow-md">
+              <Clock className="w-3.5 h-3.5" />
+              <span>Preço especial por mais {formatTimer(urgencySeconds)}</span>
+            </div>
+          </div>
+
+          {/* CARD FLUTUANTE NO FUNDO DO HERO */}
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-3 bg-white/95 backdrop-blur-md rounded-2xl p-3 sm:p-4 border border-white/40 shadow-2xl">
+            <div className="md:col-span-4 bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+              <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                DESTINO:
+              </div>
+              <div className="flex items-center justify-between text-slate-800 font-bold text-sm">
+                <span>{intent.city === "rio-quente" ? "Rio Quente" : intent.city === "caldas-novas" ? "Caldas Novas" : "Multi-Destino"}</span>
+                <span className="text-xs text-slate-400">▾</span>
+              </div>
+              <div className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5">
+                <span>⛅</span> Rio Quente • 24°C (Parcialmente nublado)
+              </div>
+            </div>
+
+            <div className="md:col-span-4 bg-slate-50 border border-slate-200 rounded-xl p-2.5 flex items-center justify-between">
+              <div>
+                <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                  DATA DE IDA:
+                </div>
+                <input
+                  type="date"
+                  value={visitDateInput}
+                  onChange={(e) => handleDateChange(e.target.value)}
+                  className="bg-transparent text-xs font-bold text-slate-800 outline-none w-full"
+                />
+              </div>
+              <Calendar className="w-4 h-4 text-slate-500" />
+            </div>
+
+            <div className="md:col-span-4 bg-blue-50/80 border border-blue-100 rounded-xl p-2.5 flex items-center gap-3">
+              <div className="flex -space-x-1.5 overflow-hidden">
+                <span className="inline-block h-7 w-7 rounded-full bg-blue-600 text-white font-bold text-[10px] flex items-center justify-center ring-2 ring-white">
+                  MS
+                </span>
+                <span className="inline-block h-7 w-7 rounded-full bg-amber-500 text-white font-bold text-[10px] flex items-center justify-center ring-2 ring-white">
+                  JB
+                </span>
+              </div>
+              <div className="text-xs text-blue-950 leading-tight">
+                <strong>12 pessoas</strong> vendo ingressos agora
+                <div className="text-[10px] text-slate-500">Maria de SP reservou há 7 min</div>
               </div>
             </div>
           </div>
         </div>
       </div>
 
-      {/* 4. CONTEÃšDO PRINCIPAL - 3 COLUNAS */}
+      {/* ========================================================
+          4. BARRA DE PROVA SOCIAL E URGÊNCIA REFINADA (REQUISITO 1)
+          ======================================================== */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-6">
+        <div className="flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-6 rounded-xl bg-blue-50 px-4 py-3 text-sm font-medium text-blue-900 border border-blue-100 shadow-xs">
+          <div className="flex items-center gap-2">
+            <span className="relative flex h-3 w-3">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>
+              <span className="relative inline-flex rounded-full h-3 w-3 bg-blue-500"></span>
+            </span>
+            <span>15 pessoas vendo ingressos agora</span>
+          </div>
+          <span className="hidden sm:block text-blue-300">•</span>
+          <div className="flex items-center gap-2 text-slate-600 text-xs sm:text-sm">
+            <span>🎟️</span> João de Brasília reservou há 11 min
+          </div>
+        </div>
+      </div>
+
+      {/* 4. CONTEÚDO PRINCIPAL - 3 COLUNAS */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           {/* ========================================================
@@ -268,8 +414,8 @@ export function IngressosPageShell({
               </h3>
               <div className="grid grid-cols-2 gap-2">
                 {[
-                  { slug: "custo-beneficio", label: "Melhor custo-benefÃ­cio", icon: "ðŸ’Ž", color: "hover:bg-emerald-50" },
-                  { slug: "criancas", label: "Vou com crianÃ§as", icon: "ðŸ‘¶", color: "hover:bg-amber-50" },
+                  { slug: "custo-beneficio", label: "Melhor custo-benefício", icon: "ðŸ’Ž", color: "hover:bg-emerald-50" },
+                  { slug: "criancas", label: "Vou com crianças", icon: "ðŸ‘¶", color: "hover:bg-amber-50" },
                   { slug: "popular", label: "Mais popular", icon: "ðŸ”¥", color: "hover:bg-red-50" },
                   { slug: "combo", label: "Quero combo", icon: "âœ¨", color: "hover:bg-blue-50" },
                 ].map((item) => {
@@ -347,83 +493,76 @@ export function IngressosPageShell({
               COLUNA CENTRAL (6 COLS): COMBO IA, GRID INGRESSOS, HOTÃ‰IS
               ======================================================== */}
           <section className="lg:col-span-6 space-y-8">
-            {/* 1. BANNER COMBO IA (92% MATCH) */}
-            <div
-              id="combo-ia"
-              className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-950 via-blue-950 to-slate-950 text-white border-2 border-amber-500/40 shadow-xl"
-            >
-              <div className="absolute top-3 right-4 z-10 flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500 text-white font-extrabold text-xs shadow-md">
-                <Zap /> 92% Match
-              </div>
+            {/* ========================================================
+                4. O NOVO COMBO IA (DESIGN PREMIUM ESCURO/DOURADO - REQUISITO 4)
+                ======================================================== */}
+            <div id="combo-ia" className="relative overflow-hidden rounded-2xl bg-slate-900 p-1 shadow-lg">
+              {/* Borda Animada Opcional (Efeito Premium) */}
+              <div className="absolute -inset-1 bg-gradient-to-r from-amber-300 via-amber-600 to-amber-300 opacity-20 blur"></div>
 
-              <div className="p-6 md:p-8 space-y-6">
-                <div>
-                  <span className="text-amber-400 font-black tracking-widest text-xs uppercase flex items-center gap-1.5 mb-1">
-                    <span>âœ¨</span> RecomendaÃ§Ã£o Personalizada Caldas AI
-                  </span>
-                  <h3 className="text-2xl sm:text-3xl font-black tracking-tight text-white">
-                    Combo Hot Park + diRoma Acqua Park
+              <div className="relative flex flex-col sm:flex-row items-center justify-between gap-5 rounded-xl bg-slate-900 p-5 sm:p-6 border border-slate-700">
+                <div className="space-y-2">
+                  <div className="flex items-center gap-2 text-amber-400">
+                    <span className="text-lg">🤖</span>
+                    <span className="font-bold text-xs tracking-wide uppercase">
+                      Combo IA — Sugestão Inteligente
+                    </span>
+                    <span className="bg-sky-500/20 text-sky-300 text-[10px] font-bold px-2 py-0.5 rounded-full border border-sky-400/30">
+                      92% Match
+                    </span>
+                  </div>
+                  <h3 className="text-xl font-bold text-white leading-snug">
+                    Combo 3 Parques — Semana Completa
                   </h3>
-                  <p className="mt-1 text-slate-300 text-sm">
-                    A dobradinha perfeita para aproveitar Ã¡guas quentes e toboÃ¡guas em 2 dias completos.
+                  <p className="text-xs text-slate-400 leading-relaxed">
+                    A IA analisou os parques e sugere a melhor combinação para 2 dias completos em Caldas e Rio Quente.
                   </p>
-                </div>
 
-                {/* IMAGENS DO COMBO */}
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="relative h-32 sm:h-36 rounded-2xl overflow-hidden border border-white/10 group">
-                    <Image
-                      src="https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=500&h=300&fit=crop"
-                      alt="Hot Park"
-                      fill
-                      className="object-cover group-hover:scale-105 transition duration-500"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent flex items-end p-2.5">
-                      <span className="text-xs font-bold text-white">Hot Park (Rio Quente)</span>
+                  {/* MINI GRID 4 FOTOS DO COMBO */}
+                  <div className="grid grid-cols-4 gap-1.5 pt-2">
+                    <div className="relative h-12 rounded-lg overflow-hidden border border-white/10">
+                      <Image
+                        src="https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=200&h=150&fit=crop"
+                        alt="Hot Park"
+                        fill
+                        className="object-cover"
+                      />
                     </div>
-                  </div>
-                  <div className="relative h-32 sm:h-36 rounded-2xl overflow-hidden border border-white/10 group">
-                    <Image
-                      src="https://images.unsplash.com/photo-1576013551627-0cc20b96c2a7?w=500&h=300&fit=crop"
-                      alt="diRoma Acqua Park"
-                      fill
-                      className="object-cover group-hover:scale-105 transition duration-500"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent flex items-end p-2.5">
-                      <span className="text-xs font-bold text-white">diRoma Acqua Park</span>
+                    <div className="relative h-12 rounded-lg overflow-hidden border border-white/10">
+                      <Image
+                        src="https://images.unsplash.com/photo-1576013551627-0cc20b96c2a7?w=200&h=150&fit=crop"
+                        alt="diRoma"
+                        fill
+                        className="object-cover"
+                      />
                     </div>
-                  </div>
-                </div>
-
-                {/* BENEFÃCIOS DO COMBO */}
-                <div className="grid grid-cols-2 gap-2 text-xs text-slate-200">
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="text-emerald-400 shrink-0" />
-                    <span>2 dias de acesso livre</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="text-emerald-400 shrink-0" />
-                    <span>Economia de R$ 85,00</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="text-emerald-400 shrink-0" />
-                    <span>Voucher Ãºnico no celular</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="text-emerald-400 shrink-0" />
-                    <span>Cancelamento grÃ¡tis atÃ© 24h</span>
+                    <div className="relative h-12 rounded-lg overflow-hidden border border-white/10">
+                      <Image
+                        src="https://images.unsplash.com/photo-1566073771259-6a8506099945?w=200&h=150&fit=crop"
+                        alt="Water Park"
+                        fill
+                        className="object-cover"
+                      />
+                    </div>
+                    <div className="relative h-12 rounded-lg overflow-hidden border border-white/10">
+                      <Image
+                        src="https://images.unsplash.com/photo-1544551763-46a013bb70d5?w=200&h=150&fit=crop"
+                        alt="Lagoa"
+                        fill
+                        className="object-cover"
+                      />
+                    </div>
                   </div>
                 </div>
 
-                {/* PREÃ‡O E BOTÃƒO */}
-                <div className="pt-4 border-t border-white/10 flex flex-wrap items-center justify-between gap-4">
-                  <div>
-                    <span className="text-xs text-slate-400 line-through">De R$ 565,00</span>
-                    <div className="text-3xl font-black text-white flex items-baseline gap-1">
-                      R$ 480<span className="text-lg font-bold text-amber-400">,00</span>
-                    </div>
-                    <span className="text-[11px] text-emerald-400 font-semibold">15% de desconto no combo</span>
+                <div className="flex flex-col sm:items-end gap-2 w-full sm:w-auto shrink-0 pt-2 sm:pt-0">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs text-slate-500 line-through">R$ 565,00</span>
+                    <span className="rounded bg-amber-400/20 px-2 py-0.5 text-xs font-bold text-amber-400">
+                      -15%
+                    </span>
                   </div>
+                  <div className="text-2xl font-black text-white">R$ 480,00</div>
                   <button
                     type="button"
                     onClick={() => {
@@ -434,10 +573,9 @@ export function IngressosPageShell({
                         setQty("diroma-acqua-park", (getQty("diroma-acqua-park") || 0) + 1)
                       }
                     }}
-                    className="px-6 py-3.5 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-sm shadow-lg shadow-amber-500/30 transition active:scale-95 flex items-center gap-2"
+                    className="w-full sm:w-auto rounded-lg bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 px-6 py-3 font-bold text-slate-900 shadow-md transition active:scale-95 flex items-center justify-center gap-2"
                   >
-                    <span>Quero esse Combo!</span>
-                    <ArrowRight />
+                    <span>🛒 Quero esse Combo!</span>
                   </button>
                 </div>
               </div>
@@ -569,7 +707,7 @@ export function IngressosPageShell({
               <div className="flex items-center justify-between">
                 <div>
                   <h3 className="font-extrabold text-slate-900 text-base sm:text-lg">
-                    ðŸ¨ HotÃ©is & Resorts com Ingressos Inclusos
+                    ðŸ¨ Hotéis & Resorts com Ingressos Inclusos
                   </h3>
                   <p className="text-xs text-slate-500 mt-0.5">
                     Hospede-se nos melhores complexos termais com tarifas negociadas.
@@ -586,7 +724,7 @@ export function IngressosPageShell({
                     <div className="relative h-28 w-full bg-slate-100">
                       <Image src={hotel.image} alt={hotel.name} fill className="object-cover" />
                       <div className="absolute top-2 right-2 bg-black/60 backdrop-blur-md text-white text-[10px] font-bold px-2 py-0.5 rounded-md">
-                        â˜… {hotel.rating}
+                        ★ {hotel.rating}
                       </div>
                     </div>
                     <div className="p-3.5 flex-1 flex flex-col justify-between gap-2">
@@ -639,7 +777,7 @@ export function IngressosPageShell({
                   />
                 </div>
                 <p className="text-[10px] text-amber-800/80">
-                  PreÃ§os garantidos atÃ© o fim do cronÃ´metro
+                  Preços garantidos atÃ© o fim do cronÃ´metro
                 </p>
               </div>
 
@@ -749,7 +887,7 @@ export function IngressosPageShell({
                     : "bg-gradient-to-r from-emerald-500 to-green-600 hover:from-emerald-600 hover:to-green-700 text-white shadow-emerald-500/30"
                 }`}
               >
-                <span>Ir para o Pagamento (Pix RÃ¡pido)</span>
+                <span>Ir para o Pagamento (Pix Rápido)</span>
                 <ArrowRight />
               </button>
 
@@ -773,7 +911,7 @@ export function IngressosPageShell({
                       <span className="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
                     </div>
                     <p className="text-[11px] text-slate-600 mt-0.5 leading-snug">
-                      DÃºvidas sobre qual parque escolher para a sua famÃ­lia?
+                      Dúvidas sobre qual parque escolher para a sua família?
                     </p>
                     <a
                       href="https://wa.me/5564993197368?text=Ol%C3%A1%20Alex,%20preciso%20de%20ajuda%20para%20escolher%20os%20ingressos"
@@ -806,7 +944,7 @@ export function IngressosPageShell({
               <div className="w-10 h-10 mx-auto rounded-full bg-amber-50 text-amber-600 flex items-center justify-center text-lg">
                 <DollarSign />
               </div>
-              <h5 className="font-bold text-slate-900 text-xs sm:text-sm">Melhor PreÃ§o Garantido</h5>
+              <h5 className="font-bold text-slate-900 text-xs sm:text-sm">Melhor Preço Garantido</h5>
               <p className="text-[11px] text-slate-500">Tarifas diretas sem intermediÃ¡rios</p>
             </div>
             <div className="space-y-1">
@@ -820,13 +958,13 @@ export function IngressosPageShell({
               <div className="w-10 h-10 mx-auto rounded-full bg-purple-50 text-purple-600 flex items-center justify-center text-lg">
                 <CheckCircle2 />
               </div>
-              <h5 className="font-bold text-slate-900 text-xs sm:text-sm">Cancelamento FÃ¡cil</h5>
+              <h5 className="font-bold text-slate-900 text-xs sm:text-sm">Cancelamento Fácil</h5>
               <p className="text-[11px] text-slate-500">AtÃ© 24h antes sem complicaÃ§Ã£o</p>
             </div>
           </div>
 
           <div className="pt-8 border-t border-slate-100 flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-slate-400">
-            <p>Â© 2026 Reservei360 Viagens & Turismo LTDA. Todos os direitos reservados.</p>
+            <p>© 2026 Reservei360 Viagens & Turismo LTDA. Todos os direitos reservados.</p>
             <p>CNPJ: 50.493.585/0001-34 â€¢ Caldas Novas - GO</p>
           </div>
         </div>
