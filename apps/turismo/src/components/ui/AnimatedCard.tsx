@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { useAnimations } from '../../hooks/useAnimations';
+import { useAnimations, CUBIC_BEZIER_EASING } from '../../hooks/useAnimations';
 import { Card } from './Card';
 
 interface AnimatedCardProps {
@@ -65,7 +65,7 @@ export default function AnimatedCard({
       ...selectedAnimation.hidden,
       transition: getAnimationConfig({ 
         duration: 0.3, 
-        easing: 'easeOut',
+        easing: CUBIC_BEZIER_EASING.easeOut,
         delay: delay / 1000
       })
     }

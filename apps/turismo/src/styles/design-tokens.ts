@@ -143,13 +143,13 @@ export const designTokens = {
       slow: '500ms',
     },
     
-    // Framer-motion aceita: "easeInOut" | "easeIn" | "easeOut" | "linear" | [number, number, number, number]
-    // NÃO aceita strings CSS como "cubic-bezier(...)"
+    // Framer-motion cubic-bezier arrays (Issue #35): elimina warnings e repaints pesados
     easing: {
-      ease: 'easeInOut' as const,
-      easeIn: 'easeIn' as const,
-      easeOut: 'easeOut' as const,
-      easeInOut: 'easeInOut' as const,
+      ease: [0.25, 0.1, 0.25, 1] as const,
+      easeIn: [0.42, 0, 1, 1] as const,
+      easeOut: [0, 0, 0.58, 1] as const,
+      easeInOut: [0.42, 0, 0.58, 1] as const,
+      linear: [0, 0, 1, 1] as const,
     },
     // Para uso em CSS (transition-timing-function)
     easingCss: {
