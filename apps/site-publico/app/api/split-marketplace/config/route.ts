@@ -2,11 +2,13 @@
  * API CRUD configuração Split Marketplace
  * GET: listar recebedores e regras
  * POST: criar recebedor ou atualizar regra
+ * Issue #33 — Padronizado com envelope canônico { data, error, meta }
  */
 
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import { advancedAuthMiddleware } from '@/lib/advanced-auth';
-import { jsonInternalError } from '@/lib/api-error';
+import { jsonInternalErrorEnvelope } from '@/lib/api-error';
+import { apiSuccess, apiError } from '@/lib/api-envelope';
 import {
   listReceivers,
   createReceiver,
@@ -19,10 +21,7 @@ export async function GET(request: NextRequest) {
   try {
     const { user, error } = await advancedAuthMiddleware(request);
     if (error || !user) {
-      return NextResponse.json(
-        { success: false, error: error || 'Não autenticado' },
-        { status: 401 }
-      );
+      return apiError(error || 'Não autenticado', 401);
     }
 
     const { searchParams } = new URL(request.url);
@@ -39,13 +38,10 @@ export async function GET(request: NextRequest) {
       getSplitRules(),
     ]);
 
-    return NextResponse.json({
-      success: true,
-      data: { receivers, rules },
-    });
+    return apiSuccess({ receivers, rules });
   } catch (err: unknown) {
     console.error('[split-marketplace/config] GET error:', err);
-    return jsonInternalError(err);
+    return jsonInternalErrorEnvelope(err, 'split-marketplace/config_get');
   }
 }
 
@@ -53,10 +49,7 @@ export async function POST(request: NextRequest) {
   try {
     const { user, error } = await advancedAuthMiddleware(request);
     if (error || !user) {
-      return NextResponse.json(
-        { success: false, error: error || 'Não autenticado' },
-        { status: 401 }
-      );
+      return apiError(error || 'Não autenticado', 401);
     }
 
     const body = await request.json();
@@ -66,10 +59,7 @@ export async function POST(request: NextRequest) {
       const { type, name, document, bank_account, default_split_pct, property_id, external_id } =
         body;
       if (!type) {
-        return NextResponse.json(
-          { success: false, error: 'type é obrigatório' },
-          { status: 400 }
-        );
+        return apiError('type é obrigatório', 400);
       }
       const receiver = await createReceiver({
         type,
@@ -80,16 +70,13 @@ export async function POST(request: NextRequest) {
         property_id,
         external_id,
       });
-      return NextResponse.json({ success: true, data: receiver });
+      return apiSuccess(receiver, undefined, { status: 201 });
     }
 
     if (action === 'update_receiver') {
       const { id, name, document, bank_account, default_split_pct, status } = body;
       if (!id) {
-        return NextResponse.json(
-          { success: false, error: 'id é obrigatório' },
-          { status: 400 }
-        );
+        return apiError('id é obrigatório', 400);
       }
       const receiver = await updateReceiver(id, {
         name,
@@ -99,32 +86,29 @@ export async function POST(request: NextRequest) {
         status,
       });
       if (!receiver) {
-        return NextResponse.json({ success: false, error: 'Recebedor não encontrado' }, { status: 404 });
+        return apiError('Recebedor não encontrado', 404);
       }
-      return NextResponse.json({ success: true, data: receiver });
+      return apiSuccess(receiver);
     }
 
     if (action === 'update_rule') {
       const { id, platform_pct, partner_pct } = body;
       if (!id || platform_pct == null || partner_pct == null) {
-        return NextResponse.json(
-          { success: false, error: 'id, platform_pct e partner_pct são obrigatórios' },
-          { status: 400 }
-        );
+        return apiError('id, platform_pct e partner_pct são obrigatórios', 400);
       }
       const rule = await updateSplitRule(id, { platform_pct, partner_pct });
       if (!rule) {
-        return NextResponse.json({ success: false, error: 'Regra não encontrada' }, { status: 404 });
+        return apiError('Regra não encontrada', 404);
       }
-      return NextResponse.json({ success: true, data: rule });
+      return apiSuccess(rule);
     }
 
-    return NextResponse.json(
-      { success: false, error: 'action inválida. Use create_receiver, update_receiver ou update_rule' },
-      { status: 400 }
+    return apiError(
+      'action inválida. Use create_receiver, update_receiver ou update_rule',
+      400,
     );
   } catch (err: unknown) {
     console.error('[split-marketplace/config] POST error:', err);
-    return jsonInternalError(err);
+    return jsonInternalErrorEnvelope(err, 'split-marketplace/config_post');
   }
 }
