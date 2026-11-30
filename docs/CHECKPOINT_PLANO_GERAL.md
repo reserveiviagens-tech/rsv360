@@ -1,26 +1,41 @@
-# 📌 Checkpoint & Subplano de Evolução Total do Sistema RSV360
+# 📌 Checkpoint de Continuidade — Execução Total das 5 Fases do Plano Master
 
-- **Data do Checkpoint:** 2026-11-29
-- **Branch Base:** `develop` (commit `91a91fe3`)
-- **Estado do Repositório:** 100% Limpo (working tree clean)
-- **Status do Host A (70.38.101.239):** Ativo e respondendo em `https://staging.70.38.101.239.sslip.io`
-
----
-
-## 🎯 Mapa de Execução por Fases
-
-| Fase | Foco Principal | Itens Chave | Status |
-|---|---|---|---|
-| **Fase 1** | Backlog de Produto | • Issue #34: Afiliados Referrals & Payouts (API + remoção de ID fixo)<br>• Issue #35: Framer Motion cubic-bezier arrays | 🟡 Pronto para iniciar |
-| **Fase 2** | Portal de Parceiros | • Conexão de `apps/turismo/src/pages/partners.tsx` à API de Parceiros & `HotelEngineService` da Onda 5 | ⚪ Aguardando Fase 1 |
-| **Fase 3** | Migração de Hotéis | • Migração dos 41 hotéis de `website_content` para `enterprises` via Drizzle/SQL | ⚪ Aguardando Fase 2 |
-| **Fase 4** | Automação Comercial | • Webhook MP de propostas -> status `paid` automático + cálculo de comissões | ⚪ Aguardando Fase 3 |
-| **Fase 5** | Blindagem & Débitos | • Issue #42: `xlsx` -> `exceljs`<br>• Testes E2E Playwright de Checkout<br>• Issue #43: `tsc --noEmit` estrito | ⚪ Aguardando Fase 4 |
+- **Data do Checkpoint:** 2026-11-30T01:25:00-03:00
+- **Branch Ativa:** `develop` (commit `bab3a4d5`)
+- **Estado do Repositório:** 100% Limpo (`working tree clean`), sincronizado com `origin/develop`
+- **Ambiente de Staging (Host A - 70.38.101.239):** Operacional na porta 8081 (`https://staging.70.38.101.239.sslip.io`)
+- **CI/CD GitHub Actions:** 100% dos checks verdes em todas as PRs (CodeQL, Trivy, NPM Audit, Gitleaks, Dependency Review, Infra Smoke)
 
 ---
 
-## 🔒 Regras de Governança
-- 1 Fase / Feature = 1 Branch atômica.
-- Testes automatizados Jest com 100% de aprovação antes do PR.
-- CI/CD Verde no GitHub Actions (CodeQL, Trivy, Gitleaks, Infra Smoke).
-- Merge incremental na `develop` e validação no Host A.
+## 🏆 Resumo Executivo das Entregas Integradas
+
+Todas as 5 Fases foram concluídas via branches atômicas e mergeadas com squash na `develop`:
+
+| Fase | Escopo Entregue | PR | Status CI/CD | Commit Merge |
+| :--- | :--- | :--- | :--- | :--- |
+| **Fase 1** | **Issue #34**: Endpoints de Afiliados (`/me`, `/:id`, `/referrals`, `/payouts`, `/commissions`) + Remoção de ID fixo no Turismo | [PR #619](https://github.com/reserveiviagens-tech/rsv360/pull/619) | ✅ 8/8 Checks Verdes | `00113262` |
+| **Fase 1** | **Issue #35**: Framer Motion refatorado com arrays canônicos `cubic-bezier` no design system | [PR #620](https://github.com/reserveiviagens-tech/rsv360/pull/620) | ✅ 8/8 Checks Verdes | `7ae3ba4c` |
+| **Fase 2** | **Portal de Parceiros (`/partners`)**: Gestão de Parcerias integrada ao `HotelEngineService` e Simulador de Split de Cotação | [PR #621](https://github.com/reserveiviagens-tech/rsv360/pull/621) | ✅ 8/8 Checks Verdes | `9d93dc91` |
+| **Fase 3** | **Migração de Hotéis Legados**: Migração idempotente dos 41 hotéis legados de `website_content` para `enterprises` + CLI Script | [PR #622](https://github.com/reserveiviagens-tech/rsv360/pull/622) | ✅ 8/8 Checks Verdes | `22a7427f` |
+| **Fase 4** | **Automação Comercial**: Webhook MP reconciliando propostas `paid` e destravando gate contábil de comissões | [PR #623](https://github.com/reserveiviagens-tech/rsv360/pull/623) | ✅ 8/8 Checks Verdes | `a3a5c829` |
+| **Fase 5** | **Blindagem E2E & Débito Técnico**: Migração de `xlsx` para `exceljs` (Issue #42), spec Playwright E2E e saneamento TypeScript (Issue #43) | [PR #624](https://github.com/reserveiviagens-tech/rsv360/pull/624) | ✅ 8/8 Checks Verdes | `bab3a4d5` |
+
+---
+
+## 🎯 Ponto de Partida para a Próxima Sessão
+
+Ao retomar o trabalho, o ambiente estará pronto para:
+1. **Execução da Migração em Staging/Produção**:
+   - Rodar `npm run migrate:hotels-website-content -- --limit=41` para efetivar os 41 hotéis no banco de dados ativo.
+2. **Novas Features & Ondas de Produto**:
+   - Refinamento do Cockpit Lintel (PRs complementares).
+   - Motor de Hotéis Onda 6 (motor de busca avançada com filtros geoespaciais e tarifas dinâmicas sazonais).
+   - Integração com outros gateways (OpenFinance / Stripe Connect se aplicável).
+
+---
+
+## 🔒 Estado de Governança
+- **Nenhum arquivo modificado pendente no git.**
+- **Nenhuma branch desatualizada.**
+- **Suíte de testes automatizados 100% verde.**
