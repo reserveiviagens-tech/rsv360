@@ -185,7 +185,7 @@ export function IngressosPageShell({
         </div>
 
         {/* BARRA DE PESQUISA CENTRAL (EM CIMA DA BARRA DE CATEGORIAS) */}
-        <div className="max-w-3xl mx-auto px-4 pb-3 pt-1">
+        <div className="max-w-3xl mx-auto px-4 pb-4 pt-1">
           <div className="bg-white rounded-xl shadow-md border border-slate-200/90 py-1.5 px-3 flex items-center gap-2 text-slate-700">
             <span className="text-slate-400 text-sm">🔍</span>
             <input
@@ -205,8 +205,8 @@ export function IngressosPageShell({
         </div>
 
         {/* 2. PÍLULA FLUTUANTE DE CATEGORIAS (EXATAMENTE COMO NO PRINT MEDIA_1796067577530.PNG) */}
-        <div className="relative -mb-6 z-20 max-w-5xl mx-auto px-2">
-          <div className="bg-white rounded-full shadow-lg border border-slate-200/90 px-3 py-1.5 flex items-center justify-between text-slate-700 text-xs select-none">
+        <div className="relative -mb-6 z-30 max-w-5xl mx-auto px-2">
+          <div className="bg-white rounded-full shadow-xl border border-slate-200/90 px-3 py-1.5 flex items-center justify-between text-slate-700 text-xs select-none">
             {/* SETA ESQUERDA */}
             <button
               type="button"
@@ -234,7 +234,7 @@ export function IngressosPageShell({
 
               {/* HOTÉIS COM BADGE COMBINAR HOSPEDAGEM */}
               <div className="relative flex items-center">
-                <span className="absolute -top-3 left-1/2 -translate-x-1/2 bg-[#EA580C] text-white text-[8px] font-black px-1.5 py-0.2 rounded-full uppercase tracking-tighter shadow-xs whitespace-nowrap">
+                <span className="absolute -top-3 left-1/2 -translate-x-1/2 bg-[#EA580C] text-white text-[8px] font-black px-1.5 py-0.2 rounded-full uppercase tracking-tighter shadow-xs whitespace-nowrap z-10">
                   Combinar Hospedagem
                 </span>
                 <button
@@ -267,7 +267,7 @@ export function IngressosPageShell({
 
               {/* COMBOS COM BADGE UPGRADE / ECONOMIZE */}
               <div className="relative flex items-center">
-                <span className="absolute -top-3 left-1/2 -translate-x-1/2 bg-[#EA580C] text-white text-[8px] font-black px-1.5 py-0.2 rounded-full uppercase tracking-tighter shadow-xs whitespace-nowrap">
+                <span className="absolute -top-3 left-1/2 -translate-x-1/2 bg-[#EA580C] text-white text-[8px] font-black px-1.5 py-0.2 rounded-full uppercase tracking-tighter shadow-xs whitespace-nowrap z-10">
                   Upgrade / Economize
                 </span>
                 <button
@@ -321,19 +321,18 @@ export function IngressosPageShell({
       {/* ========================================================
           3. BANNER HERO COM FOTO DOS TOBOÁGUAS & CARD FLUTUANTE
           ======================================================== */}
-      <div className="relative bg-slate-900 overflow-hidden">
-        <div className="relative h-72 sm:h-96 w-full">
-          <Image
+      <div className="relative bg-slate-900 overflow-hidden min-h-[380px] sm:min-h-[420px] flex flex-col justify-between pt-10 pb-6">
+        <div className="absolute inset-0 w-full h-full z-0">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
             src="https://images.unsplash.com/photo-1576013551627-0cc20b96c2a7?w=1600&h=800&fit=crop"
             alt="Parques Aquáticos Caldas Novas e Rio Quente"
-            fill
-            priority
-            className="object-cover opacity-85"
+            className="w-full h-full object-cover opacity-85"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-900/40 to-black/50" />
         </div>
 
-        <div className="absolute inset-0 flex flex-col justify-between max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
+        <div className="relative z-10 flex flex-col justify-between flex-1 max-w-7xl mx-auto px-4 sm:px-6 w-full">
           <div>
             <h1 className="text-3xl sm:text-5xl font-black text-white tracking-tight drop-shadow-md">
               Ingressos para Parques
