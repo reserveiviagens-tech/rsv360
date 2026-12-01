@@ -41,6 +41,7 @@ module.exports = {
   motion: {
     div: createMotionComponent('div'),
     span: createMotionComponent('span'),
+    p: createMotionComponent('p'),
     button: createMotionComponent('button'),
     card: createMotionComponent('div'),
   },
@@ -64,4 +65,5 @@ module.exports = {
   },
   useSpring: (value, config) => value,
   useInView: () => [React.createRef(), true],
+  useReducedMotion: () => false,
 };

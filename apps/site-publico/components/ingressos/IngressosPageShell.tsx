@@ -1,6 +1,19 @@
 "use client"
 
-import React, { useState, useEffect } from "react"
+import React, { useState, useEffect, useMemo } from "react"
+import { CatalogDeck3D } from "@/components/catalog/CatalogDeck3D"
+import { OrderSummary } from "@/components/catalog/OrderSummary"
+import { VipMissionsModal } from "@/components/catalog/VipMissionsModal"
+import type { CatalogItem } from "@/components/catalog/types"
+import { useIngressosVipPoints } from "@/hooks/useIngressosVipPoints"
+import {
+  getIngressosDeckTabs,
+  partitionTicketsForDeck,
+} from "@/lib/ingressos/ingressos-catalog-adapter"
+import {
+  isDevHalfPriceToggleVisible,
+  isIngressosHalfPriceTabEnabled,
+} from "@/lib/ingressos/feature-flags"
 import Image from "next/image"
 import Link from "next/link"
 import {
@@ -9,14 +22,10 @@ import {
   UserCheck,
   Calendar,
   Compass,
-  ShoppingBag,
   Check,
   Shield,
   DollarSign,
   PhoneCall,
-  Plus,
-  Minus,
-  Trash2,
   Percent,
   ChevronLeft,
   ChevronRight,
@@ -29,7 +38,6 @@ import {
   MessageCircle,
 } from "lucide-react"
 import type { IngressosTicket } from "@/lib/ingressos/catalog-data"
-import { formatIngressosPrice } from "@/lib/ingressos/catalog-data"
 import type { ComboIaRecommendation } from "@/lib/ingressos/combo-recommendation"
 import type {
   IngressosCitySlug,
@@ -89,9 +97,78 @@ export function IngressosPageShell({
   onRapidoChange,
   onClearRapido,
 }: Props) {
-  const { state, summary, getQty, setQty, clearLine, setVisitDate, addComboRecommendation } =
+  const { state, summary, getQty, setQty, setVisitDate, addComboRecommendation } =
     useIngressosCart()
   const { requestCheckout, dateRequiredVisible } = useIngressosCheckoutFlow()
+  const {
+    userPoints,
+    completedMissionIds,
+    completeMission,
+    canPurchaseItem,
+  } = useIngressosVipPoints()
+  const [lockedVipItem, setLockedVipItem] = useState<CatalogItem | null>(null)
+
+  const handleDeckQuantityChange = (item: CatalogItem, nextQty: number) => {
+    if (nextQty > 0 && !canPurchaseItem(item)) {
+      setLockedVipItem(item)
+      return
+    }
+    setQty(item.id, nextQty)
+  }
+
+  const handleUnlockAndAdd = (item: CatalogItem) => {
+    if (!canPurchaseItem(item)) {
+      return
+    }
+    const currentQty = getQty(item.id)
+    setQty(item.id, currentQty + 1)
+  }
+
+  const envHalfPriceEnabled = isIngressosHalfPriceTabEnabled()
+  const [devHalfPriceEnabled, setDevHalfPriceEnabled] = useState(envHalfPriceEnabled)
+  const effectiveHalfPriceEnabled = isDevHalfPriceToggleVisible()
+    ? devHalfPriceEnabled
+    : envHalfPriceEnabled
+
+  const deckItems = useMemo(
+    () =>
+      partitionTicketsForDeck(
+        filteredTickets,
+        effectiveHalfPriceEnabled,
+        intent.rapido,
+      ),
+    [filteredTickets, effectiveHalfPriceEnabled, intent.rapido],
+  )
+
+  const allSummaryItems = useMemo(
+    () => partitionTicketsForDeck(filteredTickets, true, null),
+    [filteredTickets],
+  )
+
+  const deckTabs = useMemo(
+    () => getIngressosDeckTabs(effectiveHalfPriceEnabled),
+    [effectiveHalfPriceEnabled],
+  )
+
+  const quantitiesFromCart = useMemo(() => {
+    const map: Record<string, number> = {}
+    for (const item of allSummaryItems) {
+      const qty = getQty(item.id)
+      if (qty > 0) map[item.id] = qty
+    }
+    for (const item of deckItems) {
+      map[item.id] = getQty(item.id)
+    }
+    return map
+  }, [deckItems, allSummaryItems, state.lines, getQty])
+
+  const cartApi = useMemo(
+    () => ({
+      getQty,
+      setQty,
+    }),
+    [getQty, setQty],
+  )
 
   const [urgencySeconds, setUrgencySeconds] = useState(42 * 60 + 12)
   const [holdSeconds, setHoldSeconds] = useState(14 * 60 + 52)
@@ -414,7 +491,7 @@ export function IngressosPageShell({
       </div>
 
       {/* 4. CONTEÚDO PRINCIPAL - 3 COLUNAS */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-8 pb-28 lg:pb-8">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           {/* ========================================================
               COLUNA ESQUERDA (3 COLS): FILTROS, ESCOLHA RÃPIDA, WIZARD
@@ -512,7 +589,7 @@ export function IngressosPageShell({
               </button>
             </div>
 
-            {/* FILTRO MEIA-ENTRADA LEGAL */}
+            {effectiveHalfPriceEnabled && (
             <div id="meia-entrada" className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm space-y-3">
               <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2 border-b border-slate-100 pb-3">
                 <Percent className="text-amber-500" /> Meia-Entrada Legal
@@ -539,6 +616,7 @@ export function IngressosPageShell({
                 ))}
               </div>
             </div>
+            )}
           </aside>
 
           {/* ========================================================
@@ -654,126 +732,49 @@ export function IngressosPageShell({
               </div>
             </div>
 
-            {/* 2. LISTA / GRID DE INGRESSOS INDIVIDUAIS */}
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <h3 className="font-extrabold text-slate-900 text-lg sm:text-xl">
-                  Ingressos DisponÃ­veis
-                </h3>
-                <span className="text-xs text-slate-500">
-                  Mostrando {filteredTickets.length} atraÃ§Ãµes
+            {isDevHalfPriceToggleVisible() && (
+              <div className="mb-3 flex items-center justify-between rounded-xl border border-dashed border-amber-300 bg-amber-50/70 px-3.5 py-2 text-xs">
+                <span className="font-medium text-amber-900">
+                  Preview local: aba <strong>Meia-Entrada Legal</strong>
                 </span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={devHalfPriceEnabled}
+                  onClick={() => setDevHalfPriceEnabled((prev) => !prev)}
+                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${
+                    devHalfPriceEnabled ? "bg-blue-600" : "bg-slate-300"
+                  }`}
+                >
+                  <span
+                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition ${
+                      devHalfPriceEnabled ? "translate-x-5" : "translate-x-0"
+                    }`}
+                  />
+                </button>
               </div>
+            )}
 
-              <div className="grid grid-cols-1 gap-4">
-                {filteredTickets.map((ticket) => {
-                  const qty = getQty(ticket.id)
-                  return (
-                    <div
-                      key={ticket.id}
-                      className="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden hover:shadow-md transition-shadow flex flex-col sm:flex-row group"
-                    >
-                      {/* IMAGEM DO INGRESSO */}
-                      <div className="relative w-full sm:w-48 h-44 sm:h-auto shrink-0 bg-slate-100">
-                        <Image
-                          src={ticket.image}
-                          alt={ticket.name}
-                          fill
-                          className="object-cover group-hover:scale-105 transition duration-500"
-                        />
-                        {ticket.discount && ticket.discount > 0 && (
-                          <div className="absolute top-2 left-2 bg-red-600 text-white text-[11px] font-black px-2 py-0.5 rounded-md shadow">
-                            -{ticket.discount}% OFF
-                          </div>
-                        )}
-                        {ticket.popular && (
-                          <div className="absolute top-2 right-2 bg-amber-500 text-white text-[11px] font-black px-2 py-0.5 rounded-md shadow">
-                            Popular
-                          </div>
-                        )}
-                      </div>
+            <CatalogDeck3D
+              sectionTitle="Ingressos Disponíveis"
+              items={deckItems}
+              tabs={deckTabs}
+              quantities={quantitiesFromCart}
+              onQuantityChange={handleDeckQuantityChange}
+              userPoints={userPoints}
+              isItemPurchasable={canPurchaseItem}
+              onLockedVipClick={(item) => setLockedVipItem(item)}
+              addButtonLabel="+ Adicionar"
+            />
 
-                      {/* DETALHES DO INGRESSO */}
-                      <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-4">
-                        <div>
-                          <div className="flex items-center gap-2 text-xs text-slate-500 mb-1">
-                            <span className="flex items-center gap-1">
-                              <MapPin className="text-amber-500" /> {ticket.location}
-                            </span>
-                            <span>â€¢</span>
-                            <span className="flex items-center gap-1">
-                              <Clock /> {ticket.duration}
-                            </span>
-                          </div>
-                          <h4 className="text-base sm:text-lg font-bold text-slate-900 leading-snug">
-                            {ticket.name}
-                          </h4>
-                          <p className="mt-1 text-xs text-slate-600 line-clamp-2 leading-relaxed">
-                            {ticket.description}
-                          </p>
-
-                          {/* RECURSOS / TAGS */}
-                          <div className="mt-2.5 flex flex-wrap gap-1.5">
-                            {ticket.features.slice(0, 3).map((feat, i) => (
-                              <span
-                                key={i}
-                                className="inline-block bg-slate-100 text-slate-600 text-[10px] font-medium px-2 py-0.5 rounded-md"
-                              >
-                                {feat}
-                              </span>
-                            ))}
-                          </div>
-                        </div>
-
-                        {/* VALOR E AÃ‡Ã•ES */}
-                        <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
-                          <div>
-                            {ticket.originalPrice && (
-                              <span className="text-xs text-slate-400 line-through block">
-                                R$ {ticket.originalPrice.toFixed(2)}
-                              </span>
-                            )}
-                            <div className="text-xl sm:text-2xl font-black text-slate-900">
-                              {formatIngressosPrice(ticket.price)}
-                            </div>
-                          </div>
-
-                          {qty > 0 ? (
-                            <div className="flex items-center gap-2 bg-blue-50 border border-blue-200 rounded-xl p-1">
-                              <button
-                                type="button"
-                                onClick={() => setQty(ticket.id, qty - 1)}
-                                className="w-8 h-8 rounded-lg bg-white text-slate-700 font-bold flex items-center justify-center shadow-sm hover:bg-slate-50 transition"
-                              >
-                                <Minus />
-                              </button>
-                              <span className="w-6 text-center text-sm font-bold text-blue-900">
-                                {qty}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => setQty(ticket.id, qty + 1)}
-                                className="w-8 h-8 rounded-lg bg-blue-600 text-white font-bold flex items-center justify-center shadow-sm hover:bg-blue-700 transition"
-                              >
-                                <Plus />
-                              </button>
-                            </div>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => setQty(ticket.id, 1)}
-                              className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs sm:text-sm shadow-sm transition active:scale-95 flex items-center gap-1.5"
-                            >
-                              <Plus /> Adicionar
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-            </div>
+            <VipMissionsModal
+              lockedItem={lockedVipItem}
+              basePoints={userPoints}
+              completedMissionIds={completedMissionIds}
+              onCompleteMission={completeMission}
+              onUnlockAndAdd={handleUnlockAndAdd}
+              onClose={() => setLockedVipItem(null)}
+            />
 
             {/* 3. VITRINE DE HOTÃ‰IS PARCEIROS */}
             <div id="hoteis" className="bg-slate-50 rounded-3xl p-6 border border-slate-200 space-y-4">
@@ -884,93 +885,12 @@ export function IngressosPageShell({
                 />
               </div>
 
-              {/* ITENS NO CARRINHO */}
-              <div className="space-y-2.5 max-h-60 overflow-y-auto pr-1">
-                {(Object.keys(state.lines).length === 0) ? (
-                  <div className="text-center py-8 text-slate-400 space-y-2">
-                    <ShoppingBag className="text-3xl mx-auto stroke-1" />
-                    <p className="text-xs">Seu carrinho estÃ¡ vazio.</p>
-                    <p className="text-[11px] text-slate-400">Escolha uma atraÃ§Ã£o ao lado.</p>
-                  </div>
-                ) : (
-                  Object.values(state.lines).map((line) => (
-                    <div
-                      key={line.ticketId}
-                      className="flex items-center justify-between gap-2 p-2.5 bg-slate-50 rounded-xl border border-slate-100 text-xs"
-                    >
-                      <div className="flex-1 min-w-0">
-                        <div className="font-bold text-slate-800 truncate">{line.ticketId}</div>
-                        <div className="text-[11px] text-slate-500">
-                          {line.qty}x R$ {line.unitPrice.toFixed(2)}
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => setQty(line.ticketId, line.qty - 1)}
-                          className="w-5 h-5 rounded bg-white border border-slate-200 flex items-center justify-center font-bold text-slate-700 hover:bg-slate-100"
-                        >
-                          -
-                        </button>
-                        <span className="w-4 text-center font-bold text-slate-800">{line.qty}</span>
-                        <button
-                          type="button"
-                          onClick={() => setQty(line.ticketId, line.qty + 1)}
-                          className="w-5 h-5 rounded bg-white border border-slate-200 flex items-center justify-center font-bold text-slate-700 hover:bg-slate-100"
-                        >
-                          +
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => clearLine(line.ticketId)}
-                          className="text-slate-400 hover:text-red-600 ml-1 p-1"
-                        >
-                          <Trash2 />
-                        </button>
-                      </div>
-                    </div>
-                  ))
-                )}
-              </div>
-
-              {/* TOTAIS */}
-              {(Object.keys(state.lines).length > 0) && (
-                <div className="pt-3 border-t border-slate-100 space-y-1.5 text-xs text-slate-600">
-                  <div className="flex justify-between">
-                    <span>Subtotal:</span>
-                    <span>R$ {summary.subtotal.toFixed(2)}</span>
-                  </div>
-                  <div className="flex justify-between text-base font-black text-slate-900 pt-2 border-t border-slate-100">
-                    <span>Total Final:</span>
-                    <span className="text-xl text-blue-900">
-                      R$ {summary.subtotal.toFixed(2)}
-                    </span>
-                  </div>
-                </div>
-              )}
-
-              {/* BOTÃƒO PRINCIPAL DE CHECKOUT */}
-              <button
-                type="button"
-                onClick={requestCheckout}
-                disabled={(Object.keys(state.lines).length === 0)}
-                className={`w-full py-3.5 px-4 rounded-2xl font-extrabold text-sm shadow-lg transition active:scale-95 flex items-center justify-center gap-2 ${
-                  (Object.keys(state.lines).length === 0)
-                    ? "bg-slate-200 text-slate-400 cursor-not-allowed shadow-none"
-                    : "bg-gradient-to-r from-emerald-500 to-green-600 hover:from-emerald-600 hover:to-green-700 text-white shadow-emerald-500/30"
-                }`}
-              >
-                <span>Ir para o Pagamento (Pix Rápido)</span>
-                <ArrowRight />
-              </button>
-
-              <div className="flex items-center justify-center gap-3 text-[11px] text-slate-400 pt-1">
-                <span className="flex items-center gap-1">
-                  <Shield className="text-emerald-500" /> Compra Segura
-                </span>
-                <span>â€¢</span>
-                <span>Voucher Imediato</span>
-              </div>
+              <OrderSummary
+                embedMode
+                items={allSummaryItems}
+                cart={cartApi}
+                onRequestCheckout={requestCheckout}
+              />
 
               {/* WIDGET ALEX CALDAS AI */}
               <div className="pt-4 border-t border-slate-100">
