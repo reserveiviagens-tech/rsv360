@@ -76,11 +76,12 @@ describe('Hotel Engine Service (Onda 5)', () => {
         },
       });
 
+      // ISO com offset fixo — evita que 'YYYY-MM-DD' (UTC) vire mês 11 no fuso BRT e 12 no CI.
       const quote = await hotelEngineService.calculateBookingQuote({
         hotelIdentifier: 'lacqua-diroma',
         acomodacaoId: 101,
-        checkIn: '2026-12-01',
-        checkOut: '2026-12-04', // 3 noites
+        checkIn: '2026-12-01T12:00:00-03:00',
+        checkOut: '2026-12-04T12:00:00-03:00', // 3 noites
         hospedes: 2,
       });
 
@@ -88,11 +89,13 @@ describe('Hotel Engine Service (Onda 5)', () => {
       expect(quote.hotel.hotelId).toBe('lacqua-diroma');
       expect(quote.acomodacao?.id).toBe(101);
       expect(quote.stay.nights).toBe(3);
-      expect(quote.pricing.grossTotalCents).toBe(105000); // 3 * 350 = 1050.00
+      // Dez/2026 → alta temporada (×1,30): 3 × R$ 350 × 1,30 = R$ 1.365,00
+      expect(quote.pricing.seasonalMultiplier).toBe(1.3);
+      expect(quote.pricing.grossTotalCents).toBe(136500);
       expect(quote.partnerSplit.hasCommercialPartner).toBe(true);
       expect(quote.partnerSplit.partnerId).toBe('00000000-0000-0000-0000-000000000001');
-      expect(quote.partnerSplit.partnerShareCents).toBe(84000); // 80% de 1050.00 = 840.00
-      expect(quote.partnerSplit.platformShareCents).toBe(21000); // 20% de 1050.00 = 210.00
+      expect(quote.partnerSplit.partnerShareCents).toBe(109200); // 80% de R$ 1.365,00
+      expect(quote.partnerSplit.platformShareCents).toBe(27300); // 20% de R$ 1.365,00
       expect(quote.partnerSplit.snapshotPolicy?.termsId).toBe('22222222-2222-2222-2222-222222222222');
     });
 
