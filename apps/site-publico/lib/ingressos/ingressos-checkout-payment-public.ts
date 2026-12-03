@@ -1,0 +1,167 @@
+/** Respostas públicas do checkout ingressos — whitelist (CodeQL / dados externos). */
+
+const MAX_STR = 256
+
+/** Quebra cadeia de taint do fetch antes da coerção (CodeQL). */
+export function detachUntrustedPayload(raw: unknown): unknown {
+  try {
+    return JSON.parse(JSON.stringify(raw ?? null)) as unknown
+  } catch {
+    return null
+  }
+}
+const MAX_QR = 4096
+
+function truncateString(value: unknown, max = MAX_STR): string | undefined {
+  if (typeof value !== "string") return undefined
+  const trimmed = value.trim()
+  if (!trimmed) return undefined
+  return trimmed.slice(0, max)
+}
+
+function coercePaymentId(value: unknown): string {
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return String(Math.trunc(value))
+  }
+  if (typeof value === "string" && /^[\w-]{1,64}$/.test(value)) {
+    return value
+  }
+  return ""
+}
+
+function coerceStatus(value: unknown): string {
+  const s = truncateString(value, 48)
+  if (!s) return "pending"
+  if (/^[a-z_]+$/i.test(s)) return s
+  return "pending"
+}
+
+function coerceStatusDetail(value: unknown): string | undefined {
+  const s = truncateString(value, 80)
+  if (!s || !/^[\w_.-]+$/i.test(s)) return undefined
+  return s
+}
+
+function coerceAmount(value: unknown): number | undefined {
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
+    return undefined
+  }
+  return Math.round(value * 100) / 100
+}
+
+function coerceIsoDate(value: unknown): string | undefined {
+  const s = truncateString(value, 40)
+  if (!s || !/^\d{4}-\d{2}-\d{2}/.test(s)) return undefined
+  return s
+}
+
+function coerceQr(value: unknown): string | undefined {
+  const s = typeof value === "string" ? value : undefined
+  if (!s || s.length > MAX_QR) return undefined
+  return s
+}
+
+function coerceInstallments(value: unknown): number | undefined {
+  if (typeof value !== "number" || !Number.isInteger(value)) return undefined
+  if (value < 1 || value > 24) return undefined
+  return value
+}
+
+function coerceThreeDsInfo(value: unknown): { external_resource_url?: string } | undefined {
+  if (!value || typeof value !== "object") return undefined
+  const o = value as Record<string, unknown>
+  const url = truncateString(o.external_resource_url, 512)
+  if (!url || !/^https:\/\//i.test(url)) return undefined
+  return { external_resource_url: url }
+}
+
+export type IngressosPixPaymentPublicResponse = {
+  success: true
+  paymentId: string
+  status: string
+  status_detail?: string
+  qr_code?: string
+  qrCode?: string
+  qr_code_base64?: string
+  qrCodeBase64?: string
+  transaction_amount?: number
+  date_created?: string
+  date_of_expiration?: string
+  idempotentReplay: false
+}
+
+export type IngressosCardPaymentPublicResponse = {
+  success: true
+  paymentId: string
+  status: string
+  status_detail?: string
+  installments?: number
+  transaction_amount?: number
+  date_created?: string
+  requires_3ds?: boolean
+  three_ds_info?: { external_resource_url?: string }
+  idempotentReplay: false
+}
+
+export function mapMercadoPagoPixToPublic(
+  raw: unknown,
+): IngressosPixPaymentPublicResponse {
+  const detached = detachUntrustedPayload(raw)
+  const r =
+    detached && typeof detached === "object"
+      ? (detached as Record<string, unknown>)
+      : {}
+
+  const qr = coerceQr(r.qr_code)
+  const qrB64 = coerceQr(r.qr_code_base64)
+
+  return {
+    success: true,
+    paymentId: coercePaymentId(r.id),
+    status: coerceStatus(r.status),
+    status_detail: coerceStatusDetail(r.status_detail),
+    qr_code: qr,
+    qrCode: qr,
+    qr_code_base64: qrB64,
+    qrCodeBase64: qrB64,
+    transaction_amount: coerceAmount(r.transaction_amount),
+    date_created: coerceIsoDate(r.date_created),
+    date_of_expiration: coerceIsoDate(r.date_of_expiration),
+    idempotentReplay: false,
+  }
+}
+
+export function mapMercadoPagoCardToPublic(
+  raw: unknown,
+): IngressosCardPaymentPublicResponse {
+  const detached = detachUntrustedPayload(raw)
+  const r =
+    detached && typeof detached === "object"
+      ? (detached as Record<string, unknown>)
+      : {}
+
+  const requires3ds =
+    r.status === "pending" && r.status_detail === "pending_challenge"
+
+  return {
+    success: true,
+    paymentId: coercePaymentId(r.id),
+    status: coerceStatus(r.status),
+    status_detail: coerceStatusDetail(r.status_detail),
+    installments: coerceInstallments(r.installments),
+    transaction_amount: coerceAmount(r.transaction_amount),
+    date_created: coerceIsoDate(r.date_created),
+    requires_3ds: requires3ds ? true : undefined,
+    three_ds_info: requires3ds
+      ? coerceThreeDsInfo(r.three_ds_info)
+      : undefined,
+    idempotentReplay: false,
+  }
+}
+
+export function safeCheckoutPaymentLogMessage(error: unknown): string {
+  if (error instanceof Error) {
+    return error.name.slice(0, 64).replace(/[\r\n\u2028\u2029]/g, " ")
+  }
+  return "unknown_error"
+}

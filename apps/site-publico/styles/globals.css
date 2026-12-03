@@ -7,6 +7,9 @@
 @source '../components/**/*.{ts,tsx}';
 @source '../pages/**/*.{ts,tsx}';
 @source '../src/**/*.{ts,tsx}';
+/* Docs use example class names (e.g. bg-[url('...')]) that must not become real CSS */
+@source not '../*.md';
+@source not '../**/*.md';
 
 @theme {
   --breakpoint-xs: 29.6875rem;
@@ -240,3 +243,46 @@ body {
 .tag-auction::after {
   border-top-color: rgb(79 70 229);
 }
+
+/* ========================================================
+   ESTILOS DOURADOS BRILHOSOS OFICIAIS (COMBO IA & BORDAS)
+   ======================================================== */
+.gold-glow-card {
+  border: 2px solid #F59E0B !important;
+  box-shadow: 0 0 15px rgba(245, 158, 11, 0.45), 0 0 30px rgba(217, 119, 6, 0.25), inset 0 0 15px rgba(245, 158, 11, 0.15) !important;
+}
+
+.gold-image-frame {
+  border: 1.5px solid #FBBF24 !important;
+  box-shadow: 0 0 10px rgba(251, 191, 36, 0.5), inset 0 0 6px rgba(245, 158, 11, 0.3) !important;
+  transition: all 0.25s ease-in-out !important;
+}
+
+.gold-image-frame:hover {
+  transform: translateY(-2px) scale(1.04) !important;
+  border-color: #FDE68A !important;
+  box-shadow: 0 0 16px rgba(251, 191, 36, 0.8), inset 0 0 10px rgba(245, 158, 11, 0.5) !important;
+}
+
+.gold-btn-shiny {
+  background: linear-gradient(180deg, #FDE68A 0%, #F59E0B 45%, #D97706 100%) !important;
+  border: 1px solid #FDE68A !important;
+  color: #1E1B18 !important;
+  font-weight: 900 !important;
+  box-shadow: 0 0 15px rgba(245, 158, 11, 0.55), 0 4px 10px rgba(0, 0, 0, 0.3) !important;
+  transition: all 0.2s ease-in-out !important;
+}
+
+.gold-btn-shiny:hover {
+  background: linear-gradient(180deg, #FFFBEB 0%, #FBBF24 45%, #B45309 100%) !important;
+  box-shadow: 0 0 22px rgba(245, 158, 11, 0.8), 0 6px 14px rgba(0, 0, 0, 0.35) !important;
+  transform: translateY(-1px) !important;
+}
+
+.gold-badge-off {
+  background: linear-gradient(180deg, #FDE68A 0%, #F59E0B 100%) !important;
+  color: #0F172A !important;
+  font-weight: 900 !important;
+  box-shadow: 0 0 8px rgba(245, 158, 11, 0.5) !important;
+}
+

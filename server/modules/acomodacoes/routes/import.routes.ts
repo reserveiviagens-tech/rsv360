@@ -71,8 +71,9 @@ function sendImportError(res: Response, error: unknown) {
   return res.status(400).json({ success: false, error: (error as Error).message });
 }
 
-router.get('/modelo.xlsx', ...importAuth, (_req, res) => {
-  const buffer = gerarModeloXlsxBuffer();
+router.get('/modelo.xlsx', ...importAuth, async (_req, res) => {
+  const result = gerarModeloXlsxBuffer();
+  const buffer = result instanceof Promise ? await result : result;
   res.setHeader(
     'Content-Disposition',
     'attachment; filename="modelo-importacao-acomodacoes.xlsx"',

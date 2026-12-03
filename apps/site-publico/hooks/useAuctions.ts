@@ -36,6 +36,7 @@ export interface Auction {
   accommodation_name?: string;
   total_bids?: number;
   highest_bid?: number;
+  auction_participants?: number;
   // Coordenadas geográficas (do enterprise ou property relacionado)
   latitude?: number;
   longitude?: number;
@@ -65,10 +66,54 @@ export type AuctionFilters = {
   maxPrice?: number;
 };
 
+function sanitizeAuction(raw: any): Auction {
+  return {
+    id: Number(raw?.id) || 0,
+    enterprise_id: Number(raw?.enterprise_id) || 0,
+    property_id: raw?.property_id != null ? Number(raw.property_id) : undefined,
+    accommodation_id: raw?.accommodation_id != null ? Number(raw.accommodation_id) : undefined,
+    title: String(raw?.title || ''),
+    description: raw?.description ? String(raw.description) : undefined,
+    start_price: Number(raw?.start_price) || 0,
+    current_price: Number(raw?.current_price) || 0,
+    min_increment: Number(raw?.min_increment) || 0,
+    reserve_price: raw?.reserve_price != null ? Number(raw.reserve_price) : undefined,
+    start_date: String(raw?.start_date || ''),
+    end_date: String(raw?.end_date || ''),
+    status: (raw?.status as Auction['status']) || 'scheduled',
+    winner_id: raw?.winner_id != null ? Number(raw.winner_id) : undefined,
+    winner_bid_id: raw?.winner_bid_id != null ? Number(raw.winner_bid_id) : undefined,
+    created_at: String(raw?.created_at || ''),
+    updated_at: String(raw?.updated_at || ''),
+    enterprise_name: raw?.enterprise_name ? String(raw.enterprise_name) : undefined,
+    property_name: raw?.property_name ? String(raw.property_name) : undefined,
+    accommodation_name: raw?.accommodation_name ? String(raw.accommodation_name) : undefined,
+    total_bids: raw?.total_bids != null ? Number(raw.total_bids) : undefined,
+    highest_bid: raw?.highest_bid != null ? Number(raw.highest_bid) : undefined,
+    auction_participants: raw?.auction_participants != null ? Number(raw.auction_participants) : undefined,
+    latitude: raw?.latitude != null ? Number(raw.latitude) : undefined,
+    longitude: raw?.longitude != null ? Number(raw.longitude) : undefined,
+  };
+}
+
+function sanitizeBid(raw: any): Bid {
+  return {
+    id: Number(raw?.id) || 0,
+    auction_id: Number(raw?.auction_id) || 0,
+    customer_id: Number(raw?.customer_id) || 0,
+    amount: Number(raw?.amount) || 0,
+    status: (raw?.status as Bid['status']) || 'pending',
+    created_at: String(raw?.created_at || ''),
+    updated_at: String(raw?.updated_at || ''),
+    customer_name: raw?.customer_name ? String(raw.customer_name) : undefined,
+    customer_email: raw?.customer_email ? String(raw.customer_email) : undefined,
+  };
+}
+
 export function useAuctionsQuery(filters?: AuctionFilters) {
   return useQuery({
     queryKey: ['auctions', filters],
-    queryFn: async () => {
+    queryFn: async (): Promise<Auction[]> => {
       const params = new URLSearchParams();
       if (filters?.status) params.set('status', filters.status);
       if (filters?.enterprise_id) params.set('enterprise_id', filters.enterprise_id.toString());
@@ -85,7 +130,7 @@ export function useAuctionsQuery(filters?: AuctionFilters) {
       try {
         res = await fetch(url, { 
           headers: getAuthHeaders(),
-          signal: AbortSignal.timeout(10000), // Timeout de 10 segundos
+          signal: AbortSignal.timeout(10000),
         });
       } catch (fetchError) {
         if (fetchError instanceof Error && fetchError.name === 'AbortError') {
@@ -103,38 +148,36 @@ export function useAuctionsQuery(filters?: AuctionFilters) {
       }
       
       const data = await res.json();
-      const auctionsList = Array.isArray(data) ? data : (Array.isArray(data.data) ? data.data : []);
+      const rawList = Array.isArray(data) ? data : (Array.isArray(data.data) ? data.data : []);
+      const auctionsList = rawList.map(sanitizeAuction);
       
-      // Buscar coordenadas do mapa para enriquecer os dados
       try {
         const mapRes = await fetch(`${API_BASE_URL}/api/v1/auctions/map-data`, { headers: getAuthHeaders() });
         if (mapRes.ok) {
           const mapData = await mapRes.json();
           const mapDataMap = new Map<number, { lat?: number; lng?: number }>(
-            mapData.map((item: { id: number; lat?: number; lng?: number }) => [item.id, item])
+            (Array.isArray(mapData) ? mapData : []).map((item: any) => [Number(item.id), { lat: Number(item.lat), lng: Number(item.lng) }])
           );
           
-          // Enriquecer auctions com coordenadas
-          return auctionsList.map((auction: any) => {
+          return auctionsList.map((auction: Auction) => {
             const mapItem = mapDataMap.get(auction.id);
             return {
               ...auction,
-              latitude: mapItem?.lat || auction.latitude || undefined,
-              longitude: mapItem?.lng || auction.longitude || undefined,
-            } as Auction;
+              latitude: mapItem?.lat != null && !isNaN(mapItem.lat) ? mapItem.lat : auction.latitude,
+              longitude: mapItem?.lng != null && !isNaN(mapItem.lng) ? mapItem.lng : auction.longitude,
+            };
           });
         }
       } catch (mapError) {
-        // Se falhar ao buscar map-data, continuar sem coordenadas
         console.warn('Failed to fetch map data for auctions:', mapError);
       }
       
-      return auctionsList as Auction[];
+      return auctionsList;
     },
     staleTime: 2 * 60 * 1000,
     refetchOnWindowFocus: false,
     refetchInterval: false,
-    enabled: typeof window !== 'undefined', // Evita hydration mismatch: query só roda no cliente
+    enabled: typeof window !== 'undefined',
   });
 }
 
@@ -155,22 +198,34 @@ export function useAuctions(filters?: AuctionFilters) {
  * Hook para buscar um leilão específico (React Query)
  */
 export function useAuction(id: string | number) {
-  const { data: auction = null, isLoading: loading, error } = useQuery({
-    queryKey: ['auction', id],
-    queryFn: async () => {
-      const res = await fetch(`${API_BASE_URL}/api/v1/auctions/${id}`, { headers: getAuthHeaders() });
+  const numericId = Number(id) || 0;
+  const { data: auction = null, isLoading: loading, error, refetch } = useQuery({
+    queryKey: ['auction', numericId],
+    queryFn: async (): Promise<Auction | null> => {
+      const res = await fetch(`${API_BASE_URL}/api/v1/auctions/${numericId}`, { headers: getAuthHeaders() });
       if (res.status === 404) return null;
       if (!res.ok) throw new Error('Failed to fetch auction');
-      return res.json() as Promise<Auction>;
+      const data = await res.json();
+      const raw = data?.data || data;
+      return sanitizeAuction(raw);
     },
-    enabled: !!id,
-    staleTime: 60 * 1000,
+    enabled: numericId > 0,
+    staleTime: 3 * 1000,
+    refetchInterval: (query) => {
+      const current = query.state.data;
+      if (current && current.status === 'active') {
+        return 3000; // Polling rápido a cada 3 segundos em leilão ativo para sincronizar Anti-Sniping e lances de concorrentes
+      }
+      return false;
+    },
+    refetchIntervalInBackground: true,
   });
 
   return {
     auction,
     loading,
     error: error ? (error instanceof Error ? error.message : 'Unknown error') : null,
+    refetch,
   };
 }
 
@@ -178,22 +233,27 @@ export function useAuction(id: string | number) {
  * Hook para buscar lances de um leilão (React Query)
  */
 export function useBids(auctionId: string | number) {
-  const { data: bids = [], isLoading: loading, error } = useQuery({
-    queryKey: ['bids', auctionId],
-    queryFn: async () => {
-      const res = await fetch(`${API_BASE_URL}/api/v1/auctions/${auctionId}/bids`, { headers: getAuthHeaders() });
+  const numericId = Number(auctionId) || 0;
+  const { data: bids = [], isLoading: loading, error, refetch } = useQuery({
+    queryKey: ['bids', numericId],
+    queryFn: async (): Promise<Bid[]> => {
+      const res = await fetch(`${API_BASE_URL}/api/v1/auctions/${numericId}/bids`, { headers: getAuthHeaders() });
       if (!res.ok) throw new Error('Failed to fetch bids');
       const data = await res.json();
-      return (Array.isArray(data.data) ? data.data : []) as Bid[];
+      const list = Array.isArray(data.data) ? data.data : (Array.isArray(data) ? data : []);
+      return list.map(sanitizeBid);
     },
-    enabled: !!auctionId,
-    staleTime: 30 * 1000,
+    enabled: numericId > 0,
+    staleTime: 3 * 1000,
+    refetchInterval: 3000,
+    refetchIntervalInBackground: true,
   });
 
   return {
     bids,
     loading,
     error: error ? (error instanceof Error ? error.message : 'Unknown error') : null,
+    refetch,
   };
 }
 
@@ -208,13 +268,15 @@ export function useBidMutation() {
       amount,
       token,
     }: { auctionId: string | number; amount: number; token?: string }) => {
+      const numericAuctionId = Number(auctionId) || 0;
+      const numericAmount = Number(amount) || 0;
       const headers: HeadersInit = { 'Content-Type': 'application/json' };
-      const t = token ?? (typeof window !== 'undefined' && (localStorage.getItem('access_token') || localStorage.getItem('token')));
+      const t = token ? String(token) : (typeof window !== 'undefined' ? (localStorage.getItem('access_token') || localStorage.getItem('token')) : null);
       if (t) headers['Authorization'] = `Bearer ${t}`;
-      const res = await fetch(`${API_BASE_URL}/api/v1/auctions/${auctionId}/bids`, {
+      const res = await fetch(`${API_BASE_URL}/api/v1/auctions/${numericAuctionId}/bids`, {
         method: 'POST',
         headers,
-        body: JSON.stringify({ amount }),
+        body: JSON.stringify({ amount: numericAmount }),
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({ message: 'Failed to place bid' }));
@@ -223,14 +285,15 @@ export function useBidMutation() {
       return res.json();
     },
     onSuccess: (_, { auctionId }) => {
-      queryClient.invalidateQueries({ queryKey: ['auction', auctionId] });
-      queryClient.invalidateQueries({ queryKey: ['bids', auctionId] });
+      const numericId = Number(auctionId) || 0;
+      queryClient.invalidateQueries({ queryKey: ['auction', numericId] });
+      queryClient.invalidateQueries({ queryKey: ['bids', numericId] });
       queryClient.invalidateQueries({ queryKey: ['auctions'] });
     },
   });
 
   const placeBid = async (auctionId: string | number, amount: number, token?: string) => {
-    return mutation.mutateAsync({ auctionId, amount, token });
+    return mutation.mutateAsync({ auctionId: Number(auctionId) || 0, amount: Number(amount) || 0, token: token ? String(token) : undefined });
   };
 
   return {

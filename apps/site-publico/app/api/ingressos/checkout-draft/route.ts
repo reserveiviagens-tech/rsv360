@@ -46,10 +46,7 @@ export async function POST(request: NextRequest) {
   }
 
   const body = parsed.data
-  const cart = cartFromBody({
-    visitDateIso: body.visitDateIso,
-    lines: body.lines,
-  })
+  const cart = cartFromBody(body)
 
   const fingerprint = checkoutCartFingerprint(cart)
   const draft = buildCheckoutDraft(cart)
