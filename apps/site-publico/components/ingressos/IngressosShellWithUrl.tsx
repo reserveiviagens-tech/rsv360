@@ -5,6 +5,7 @@ import type { IngressosTicket } from "@/lib/ingressos/catalog-data"
 import { buildComboIaRecommendation } from "@/lib/ingressos/combo-recommendation"
 import { filterTicketsByIntent } from "@/lib/ingressos/filter-tickets"
 import { useIngressosUrlIntent } from "@/hooks/use-ingressos-url-intent"
+/** Carrinho: `IngressosCartProvider` → `GlobalCartProvider` (Fatia 4.2). */
 import { IngressosCartProvider } from "./IngressosCartProvider"
 import { IngressosCheckoutFlowProvider } from "./IngressosCheckoutFlowProvider"
 import { IngressosPageShell } from "./IngressosPageShell"

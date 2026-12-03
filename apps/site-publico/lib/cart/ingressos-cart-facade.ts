@@ -1,4 +1,5 @@
 import type { CatalogItem } from "@/components/catalog/types"
+import type { VipMission } from "@/components/catalog/VipMissionsModal"
 import type { ComboIaRecommendation } from "@/lib/ingressos/combo-recommendation"
 import type {
   IngressosCartState,
@@ -17,6 +18,10 @@ export type IngressosCartFacadeValue = {
   clearAll: () => void
   setVisitDate: (visitDateIso: string | null) => void
   addComboRecommendation: (recommendation: ComboIaRecommendation) => void
+  userPoints: number
+  completedMissionIds: string[]
+  completeMission: (mission: VipMission, earnedPoints: number) => void
+  canPurchaseItem: (item: CatalogItem) => boolean
 }
 
 function globalLinesToIngressosLines(
@@ -64,5 +69,11 @@ export function useGlobalCartIngressosFacade(
     addComboRecommendation: (recommendation) => {
       global.addComboTicketIds(recommendation.ticketIds)
     },
+    userPoints: global.userPoints,
+    completedMissionIds: global.state.vip.completedMissionIds,
+    completeMission: (mission, earnedPoints) => {
+      global.completeVipMission(mission.id, earnedPoints)
+    },
+    canPurchaseItem: global.canPurchaseCatalogItem,
   }
 }

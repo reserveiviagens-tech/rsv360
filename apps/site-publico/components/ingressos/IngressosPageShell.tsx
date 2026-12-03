@@ -5,7 +5,6 @@ import { CatalogDeck3D } from "@/components/catalog/CatalogDeck3D"
 import { OrderSummary } from "@/components/catalog/OrderSummary"
 import { VipMissionsModal } from "@/components/catalog/VipMissionsModal"
 import type { CatalogItem } from "@/components/catalog/types"
-import { useIngressosVipPoints } from "@/hooks/useIngressosVipPoints"
 import {
   getIngressosDeckTabs,
   partitionTicketsForDeck,
@@ -97,16 +96,20 @@ export function IngressosPageShell({
   onRapidoChange,
   onClearRapido,
 }: Props) {
-  const { state, summary, getQty, setQty, setVisitDate, addComboRecommendation } =
-    useIngressosCart()
-  const { requestCheckout, checkoutSubmitting, dateRequiredVisible } =
-    useIngressosCheckoutFlow()
   const {
+    state,
+    summary,
+    getQty,
+    setQty,
+    setVisitDate,
+    addComboRecommendation,
     userPoints,
     completedMissionIds,
     completeMission,
     canPurchaseItem,
-  } = useIngressosVipPoints()
+  } = useIngressosCart()
+  const { requestCheckout, checkoutSubmitting, dateRequiredVisible } =
+    useIngressosCheckoutFlow()
   const [lockedVipItem, setLockedVipItem] = useState<CatalogItem | null>(null)
 
   const handleDeckQuantityChange = (item: CatalogItem, nextQty: number) => {
