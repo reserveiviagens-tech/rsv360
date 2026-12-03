@@ -90,8 +90,11 @@ export async function parseExcelAsync(buffer: Buffer, formato: 'xlsx' | 'csv' = 
         const cell = row.getCell(c);
         let val = cell.value;
         if (val && typeof val === 'object') {
-          if ('text' in val) val = (val as { text: unknown }).text;
-          else if ('result' in val) val = (val as { result: unknown }).result;
+          if ('text' in val) {
+            val = (val as { text: ExcelJS.CellValue }).text;
+          } else if ('result' in val) {
+            val = (val as { result: ExcelJS.CellValue }).result;
+          }
         }
         item[header] = val ?? '';
       }
