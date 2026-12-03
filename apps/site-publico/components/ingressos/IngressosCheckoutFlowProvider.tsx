@@ -20,6 +20,7 @@ import { useIngressosBeginCheckout } from "./use-ingressos-begin-checkout"
 
 type IngressosCheckoutFlowContextValue = {
   requestCheckout: () => void
+  checkoutSubmitting: boolean
   dateRequiredVisible: boolean
   dismissDateHint: () => void
 }
@@ -31,9 +32,15 @@ export function IngressosCheckoutFlowProvider({ children }: { children: ReactNod
   const finalizeCheckout = useIngressosBeginCheckout()
   const [upsellOpen, setUpsellOpen] = useState(false)
   const [dateRequiredVisible, setDateRequiredVisible] = useState(false)
+  const [checkoutSubmitting, setCheckoutSubmitting] = useState(false)
 
-  const runFinalize = useCallback(() => {
-    void finalizeCheckout(state)
+  const runFinalize = useCallback(async () => {
+    setCheckoutSubmitting(true)
+    try {
+      await finalizeCheckout(state)
+    } finally {
+      setCheckoutSubmitting(false)
+    }
   }, [finalizeCheckout, state])
 
   const continueAfterUpsell = useCallback(() => {
@@ -62,10 +69,11 @@ export function IngressosCheckoutFlowProvider({ children }: { children: ReactNod
   const value = useMemo(
     (): IngressosCheckoutFlowContextValue => ({
       requestCheckout,
+      checkoutSubmitting,
       dateRequiredVisible,
       dismissDateHint: () => setDateRequiredVisible(false),
     }),
-    [requestCheckout, dateRequiredVisible],
+    [requestCheckout, checkoutSubmitting, dateRequiredVisible],
   )
 
   return (
