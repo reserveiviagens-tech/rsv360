@@ -172,5 +172,8 @@ export function safeCheckoutPaymentLogMessage(error: unknown): string {
 export function jsonIngressosPaymentPublicResponse(
   body: IngressosPixPaymentPublicResponse | IngressosCardPaymentPublicResponse,
 ): NextResponse {
-  return NextResponse.json(JSON.parse(JSON.stringify(body)) as typeof body)
+  const detached = detachUntrustedPayload(body) as
+    | IngressosPixPaymentPublicResponse
+    | IngressosCardPaymentPublicResponse
+  return NextResponse.json(detached)
 }
