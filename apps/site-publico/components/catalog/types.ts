@@ -27,6 +27,8 @@ export interface CatalogItem {
   title: string
   location: string
   subtitle: string
+  /** Texto longo no drawer de detalhe */
+  description?: string
   badge: string
   rating: string
   originalPrice: number

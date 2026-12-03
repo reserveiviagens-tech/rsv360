@@ -43,8 +43,11 @@ module.exports = {
     span: createMotionComponent('span'),
     p: createMotionComponent('p'),
     button: createMotionComponent('button'),
+    img: createMotionComponent('img'),
     card: createMotionComponent('div'),
   },
+  LayoutGroup: ({ children }) =>
+    React.createElement(React.Fragment, null, children),
   AnimatePresence: ({ children }) => {
     // Retornar Fragment com children
     if (!children) return null;

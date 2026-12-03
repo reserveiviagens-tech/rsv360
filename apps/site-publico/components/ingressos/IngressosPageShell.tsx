@@ -99,7 +99,8 @@ export function IngressosPageShell({
 }: Props) {
   const { state, summary, getQty, setQty, setVisitDate, addComboRecommendation } =
     useIngressosCart()
-  const { requestCheckout, dateRequiredVisible } = useIngressosCheckoutFlow()
+  const { requestCheckout, checkoutSubmitting, dateRequiredVisible } =
+    useIngressosCheckoutFlow()
   const {
     userPoints,
     completedMissionIds,
@@ -157,7 +158,8 @@ export function IngressosPageShell({
       if (qty > 0) map[item.id] = qty
     }
     for (const item of deckItems) {
-      map[item.id] = getQty(item.id)
+      const q = Math.max(0, getQty(item.id))
+      if (q > 0) map[item.id] = q
     }
     return map
   }, [deckItems, allSummaryItems, state.lines, getQty])
@@ -755,8 +757,10 @@ export function IngressosPageShell({
               </div>
             )}
 
+            <div className="w-full min-w-0 lg:-mx-2 xl:-mx-5 2xl:-mx-8">
             <CatalogDeck3D
               sectionTitle="Ingressos Disponíveis"
+              deckSubtitle="Carrossel interativo Open Deck"
               items={deckItems}
               tabs={deckTabs}
               quantities={quantitiesFromCart}
@@ -766,6 +770,40 @@ export function IngressosPageShell({
               onLockedVipClick={(item) => setLockedVipItem(item)}
               addButtonLabel="+ Adicionar"
             />
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 -mt-2">
+              {[
+                {
+                  icon: Zap,
+                  title: "Entrada digital na hora",
+                  desc: "Voucher no e-mail e WhatsApp após o pagamento.",
+                },
+                {
+                  icon: Shield,
+                  title: "Pagamento Mercado Pago",
+                  desc: "Pix ou cartão com criptografia e antifraude.",
+                },
+                {
+                  icon: CheckCircle2,
+                  title: "Parceiro oficial Caldas",
+                  desc: "Ingressos válidos nos principais parques.",
+                },
+              ].map((item) => (
+                <div
+                  key={item.title}
+                  className="flex gap-3 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-sm"
+                >
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
+                    <item.icon className="h-5 w-5" aria-hidden />
+                  </div>
+                  <div className="min-w-0">
+                    <h4 className="text-xs font-extrabold text-slate-900">{item.title}</h4>
+                    <p className="mt-0.5 text-[11px] leading-snug text-slate-500">{item.desc}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
 
             <VipMissionsModal
               lockedItem={lockedVipItem}
@@ -890,6 +928,7 @@ export function IngressosPageShell({
                 items={allSummaryItems}
                 cart={cartApi}
                 onRequestCheckout={requestCheckout}
+                isSubmitting={checkoutSubmitting}
               />
 
               {/* WIDGET ALEX CALDAS AI */}
