@@ -5,7 +5,6 @@ import {
 } from "../global-cart-types"
 import {
   loadHydratedGlobalCartState,
-  migrateIngressosCartToGlobal,
   migrateIngressosLineToGlobal,
 } from "../global-cart-persistence"
 

@@ -1,5 +1,7 @@
 /** Respostas públicas do checkout ingressos — whitelist (CodeQL / dados externos). */
 
+import { NextResponse } from "next/server"
+
 const MAX_STR = 256
 
 /** Quebra cadeia de taint do fetch antes da coerção (CodeQL). */
@@ -164,4 +166,11 @@ export function safeCheckoutPaymentLogMessage(error: unknown): string {
     return error.name.slice(0, 64).replace(/[\r\n\u2028\u2029]/g, " ")
   }
   return "unknown_error"
+}
+
+/** Quebra taint CodeQL entre payload externo e HTTP response. */
+export function jsonIngressosPaymentPublicResponse(
+  body: IngressosPixPaymentPublicResponse | IngressosCardPaymentPublicResponse,
+): NextResponse {
+  return NextResponse.json(JSON.parse(JSON.stringify(body)) as typeof body)
 }

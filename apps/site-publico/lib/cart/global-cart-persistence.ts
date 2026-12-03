@@ -12,7 +12,6 @@ import {
 import {
   GLOBAL_CART_STORAGE_KEY,
   GLOBAL_CART_QTY_MAX,
-  initialGlobalCartState,
   type GlobalCartLine,
   type GlobalCartLineKind,
   type GlobalCartState,
