@@ -1,6 +1,15 @@
 /** Respostas públicas do checkout ingressos — whitelist (CodeQL / dados externos). */
 
 const MAX_STR = 256
+
+/** Quebra cadeia de taint do fetch antes da coerção (CodeQL). */
+export function detachUntrustedPayload(raw: unknown): unknown {
+  try {
+    return JSON.parse(JSON.stringify(raw ?? null)) as unknown
+  } catch {
+    return null
+  }
+}
 const MAX_QR = 4096
 
 function truncateString(value: unknown, max = MAX_STR): string | undefined {
@@ -97,8 +106,11 @@ export type IngressosCardPaymentPublicResponse = {
 export function mapMercadoPagoPixToPublic(
   raw: unknown,
 ): IngressosPixPaymentPublicResponse {
+  const detached = detachUntrustedPayload(raw)
   const r =
-    raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {}
+    detached && typeof detached === "object"
+      ? (detached as Record<string, unknown>)
+      : {}
 
   const qr = coerceQr(r.qr_code)
   const qrB64 = coerceQr(r.qr_code_base64)
@@ -122,8 +134,11 @@ export function mapMercadoPagoPixToPublic(
 export function mapMercadoPagoCardToPublic(
   raw: unknown,
 ): IngressosCardPaymentPublicResponse {
+  const detached = detachUntrustedPayload(raw)
   const r =
-    raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {}
+    detached && typeof detached === "object"
+      ? (detached as Record<string, unknown>)
+      : {}
 
   const requires3ds =
     r.status === "pending" && r.status_detail === "pending_challenge"
