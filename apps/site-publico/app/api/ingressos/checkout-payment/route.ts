@@ -1,116 +1,132 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { mercadoPagoService } from '@/lib/mercadopago';
+import { NextRequest, NextResponse } from "next/server"
+import { mercadoPagoService } from "@/lib/mercadopago"
+import {
+  mapMercadoPagoCardToPublic,
+  mapMercadoPagoPixToPublic,
+  safeCheckoutPaymentLogMessage,
+} from "@/lib/ingressos/ingressos-checkout-payment-public"
 
-interface PaymentRequest {
-  draftId: string;
-  visitDateIso: string;
-  paymentMethod: 'pix' | 'card';
-  ownerEmail?: string;
-  ownerName?: string;
-  subtotal?: number;
-  installments?: number;
-  cardToken?: string;
+type PaymentMethod = "pix" | "card"
+
+function parsePaymentMethod(value: unknown): PaymentMethod | null {
+  return value === "pix" || value === "card" ? value : null
+}
+
+function parseDraftId(value: unknown): string | null {
+  if (typeof value !== "string") return null
+  const trimmed = value.trim()
+  if (trimmed.length < 1 || trimmed.length > 64) return null
+  if (!/^[\w-]+$/.test(trimmed)) return null
+  return trimmed
+}
+
+function parseVisitDateIso(value: unknown): string | null {
+  if (typeof value !== "string") return null
+  const trimmed = value.trim()
+  if (!/^\d{4}-\d{2}-\d{2}/.test(trimmed)) return null
+  return trimmed.slice(0, 32)
+}
+
+function parseSubtotal(value: unknown): number {
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
+    return 0
+  }
+  return Math.min(Math.round(value * 100) / 100, 1_000_000)
+}
+
+function parseEmail(value: unknown): string {
+  if (typeof value !== "string") return ""
+  return value.trim().slice(0, 254)
+}
+
+function parseName(value: unknown): string {
+  if (typeof value !== "string") return ""
+  return value.trim().slice(0, 120)
 }
 
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json();
-    const { draftId, visitDateIso, paymentMethod, ownerEmail, ownerName, subtotal, installments, cardToken } =
-      body as PaymentRequest;
+    const body = await request.json()
+
+    const draftId = parseDraftId(body.draftId)
+    const visitDateIso = parseVisitDateIso(body.visitDateIso)
+    const paymentMethod = parsePaymentMethod(body.paymentMethod)
 
     if (!draftId || !visitDateIso) {
       return NextResponse.json(
-        { success: false, error: 'draftId e visitDateIso sÃ£o obrigatÃ³rios' },
-        { status: 400 }
-      );
+        { success: false, error: "draftId e visitDateIso são obrigatórios" },
+        { status: 400 },
+      )
     }
 
-    if (paymentMethod !== 'pix' && paymentMethod !== 'card') {
+    if (!paymentMethod) {
       return NextResponse.json(
-        { success: false, error: ' MÃ©todo de pagamento invÃ¡lido (pix ou card)' },
-        { status: 400 }
-      );
+        { success: false, error: "Método de pagamento inválido (pix ou card)" },
+        { status: 400 },
+      )
     }
 
-    const idempotencyKey = body.idempotencyKey || `${draftId}-${Date.now()}`;
+    const subtotal = parseSubtotal(body.subtotal)
+    const ownerEmail = parseEmail(body.ownerEmail)
+    const ownerName = parseName(body.ownerName)
+    const installments =
+      typeof body.installments === "number" && body.installments >= 1
+        ? Math.min(24, Math.floor(body.installments))
+        : 1
+    const cardToken =
+      typeof body.cardToken === "string" ? body.cardToken.slice(0, 512) : ""
 
-    if (paymentMethod === 'pix') {
+    if (paymentMethod === "pix") {
       const pixPaymentData = {
-        transaction_amount: subtotal || 0,
-        description: 'Pagamento de ingressos - reservaiviagens.com.br',
-        payment_method_id: 'pix' as const,
+        transaction_amount: subtotal,
+        description: "Pagamento de ingressos - reservaiviagens.com.br",
+        payment_method_id: "pix" as const,
         payer: {
-          email: ownerEmail || '',
-          first_name: ownerName || '',
-          last_name: '',
+          email: ownerEmail,
+          first_name: ownerName,
+          last_name: "",
         },
         metadata: {
           booking_code: draftId,
           booking_id: Date.now(),
         },
-        notification_url: `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000'}/api/webhooks/mercadopago`,
-      };
+        notification_url: `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000"}/api/webhooks/mercadopago`,
+      }
 
-      const pixResult = await mercadoPagoService.createPixPayment(pixPaymentData);
+      const pixResult =
+        await mercadoPagoService.createPixPayment(pixPaymentData)
 
-      return NextResponse.json({
-        success: true,
-        paymentId: pixResult.id,
-        status: pixResult.status,
-        status_detail: pixResult.status_detail,
-        qr_code: pixResult.qr_code,
-        qrCode: pixResult.qr_code,
-        qr_code_base64: pixResult.qr_code_base64,
-        qrCodeBase64: pixResult.qr_code_base64,
-        transaction_amount: pixResult.transaction_amount,
-        date_created: pixResult.date_created,
-        date_of_expiration: pixResult.date_of_expiration,
-        idempotentReplay: false,
-      });
+      return NextResponse.json(mapMercadoPagoPixToPublic(pixResult))
     }
 
-    if (paymentMethod === 'card') {
-      const cardPaymentData = {
-        transaction_amount: subtotal || 0,
-        description: 'Pagamento de ingressos - reservaiviagens.com.br',
-        payment_method_id: 'credit_card' as const,
-        installments: installments || 1,
-        token: cardToken || '',
-        payer: {
-          email: ownerEmail || '',
-        },
-        metadata: {
-          booking_code: draftId,
-          booking_id: Date.now(),
-        },
-        notification_url: `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000'}/api/webhooks/mercadopago`,
-      };
-
-      const cardResult = await mercadoPagoService.createCardPayment(cardPaymentData);
-
-      return NextResponse.json({
-        success: true,
-        paymentId: cardResult.id,
-        status: cardResult.status,
-        status_detail: cardResult.status_detail,
-        installments: cardResult.installments,
-        transaction_amount: cardResult.transaction_amount,
-        date_created: cardResult.date_created,
-        requires_3ds: cardResult.requires_3ds,
-        three_ds_info: cardResult.three_ds_info,
-        idempotentReplay: false,
-      });
+    const cardPaymentData = {
+      transaction_amount: subtotal,
+      description: "Pagamento de ingressos - reservaiviagens.com.br",
+      payment_method_id: "credit_card" as const,
+      installments,
+      token: cardToken,
+      payer: {
+        email: ownerEmail,
+      },
+      metadata: {
+        booking_code: draftId,
+        booking_id: Date.now(),
+      },
+      notification_url: `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000"}/api/webhooks/mercadopago`,
     }
 
+    const cardResult =
+      await mercadoPagoService.createCardPayment(cardPaymentData)
+
+    return NextResponse.json(mapMercadoPagoCardToPublic(cardResult))
+  } catch (error: unknown) {
+    console.error(
+      "[ingressos checkout-payment]",
+      safeCheckoutPaymentLogMessage(error),
+    )
     return NextResponse.json(
-      { success: false, error: ' MÃ©todo de pagamento nÃ£o suportado' },
-      { status: 400 }
-    );
-  } catch (error: any) {
-    console.error('Erro no checkout-payment:', error);
-    return NextResponse.json(
-      { success: false, error: error.message || 'Erro interno no pagamento' },
-      { status: 500 }
-    );
+      { success: false, error: "Erro interno no pagamento" },
+      { status: 500 },
+    )
   }
 }
