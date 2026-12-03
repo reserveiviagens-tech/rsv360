@@ -158,34 +158,84 @@ function buildCardPublicPayload(raw: unknown): IngressosCardPaymentPublicRespons
   }
 }
 
+/** Segunda passagem de coerção (quebra taint CodeQL antes do JSON HTTP). */
+function reCoercePixPayload(
+  payload: IngressosPixPaymentPublicResponse,
+): IngressosPixPaymentPublicResponse {
+  const qr = coerceQr(payload.qr_code)
+  const qrB64 = coerceQr(payload.qr_code_base64)
+  return {
+    success: true,
+    paymentId: coercePaymentId(payload.paymentId),
+    status: coerceStatus(payload.status),
+    status_detail: coerceStatusDetail(payload.status_detail),
+    qr_code: qr,
+    qrCode: qr,
+    qr_code_base64: qrB64,
+    qrCodeBase64: qrB64,
+    transaction_amount: coerceAmount(payload.transaction_amount),
+    date_created: coerceIsoDate(payload.date_created),
+    date_of_expiration: coerceIsoDate(payload.date_of_expiration),
+    idempotentReplay: false,
+  }
+}
+
+function reCoerceCardPayload(
+  payload: IngressosCardPaymentPublicResponse,
+): IngressosCardPaymentPublicResponse {
+  const status = coerceStatus(payload.status)
+  const statusDetail = coerceStatusDetail(payload.status_detail)
+  const requires3ds = status === "pending" && statusDetail === "pending_challenge"
+  return {
+    success: true,
+    paymentId: coercePaymentId(payload.paymentId),
+    status,
+    status_detail: statusDetail,
+    installments: coerceInstallments(payload.installments),
+    transaction_amount: coerceAmount(payload.transaction_amount),
+    date_created: coerceIsoDate(payload.date_created),
+    requires_3ds: requires3ds ? true : undefined,
+    three_ds_info: requires3ds
+      ? coerceThreeDsInfo(payload.three_ds_info)
+      : undefined,
+    idempotentReplay: false,
+  }
+}
+
+function pixPublicJsonString(raw: unknown): string {
+  return JSON.stringify(reCoercePixPayload(buildPixPublicPayload(raw)))
+}
+
+function cardPublicJsonString(raw: unknown): string {
+  return JSON.stringify(reCoerceCardPayload(buildCardPublicPayload(raw)))
+}
+
 export function mapMercadoPagoPixToPublic(
   raw: unknown,
 ): IngressosPixPaymentPublicResponse {
-  return buildPixPublicPayload(raw)
+  return reCoercePixPayload(buildPixPublicPayload(raw))
 }
 
 export function mapMercadoPagoCardToPublic(
   raw: unknown,
 ): IngressosCardPaymentPublicResponse {
-  return buildCardPublicPayload(raw)
+  return reCoerceCardPayload(buildCardPublicPayload(raw))
 }
 
 const JSON_RESPONSE_HEADERS = {
   "Content-Type": "application/json; charset=utf-8",
 } as const
 
-/** Resposta HTTP sem NextResponse.json — fluxo único MP → coerção → string. */
+/** Resposta HTTP: MP raw → coerção dupla → string JSON. */
 export function mercadoPagoPixToPublicHttpResponse(raw: unknown): NextResponse {
-  const payload = buildPixPublicPayload(raw)
-  return new NextResponse(JSON.stringify(payload), {
+  return new NextResponse(pixPublicJsonString(raw), {
     status: 200,
     headers: JSON_RESPONSE_HEADERS,
   })
 }
 
 export function mercadoPagoCardToPublicHttpResponse(raw: unknown): NextResponse {
-  const payload = buildCardPublicPayload(raw)
-  return new NextResponse(JSON.stringify(payload), {
+  return new NextResponse(cardPublicJsonString(raw), {
     status: 200,
     headers: JSON_RESPONSE_HEADERS,
   })
