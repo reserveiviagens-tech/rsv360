@@ -3,7 +3,6 @@ import { mercadoPagoService } from "@/lib/mercadopago"
 import {
   mapMercadoPagoCardToPublic,
   mapMercadoPagoPixToPublic,
-  safeCheckoutPaymentLogMessage,
 } from "@/lib/ingressos/ingressos-checkout-payment-public"
 
 type PaymentMethod = "pix" | "card"
@@ -119,11 +118,8 @@ export async function POST(request: NextRequest) {
       await mercadoPagoService.createCardPayment(cardPaymentData)
 
     return NextResponse.json(mapMercadoPagoCardToPublic(cardResult))
-  } catch (error: unknown) {
-    console.error(
-      "[ingressos checkout-payment]",
-      safeCheckoutPaymentLogMessage(error),
-    )
+  } catch {
+    console.error("[ingressos checkout-payment] payment_failed")
     return NextResponse.json(
       { success: false, error: "Erro interno no pagamento" },
       { status: 500 },

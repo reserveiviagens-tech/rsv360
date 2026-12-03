@@ -17,7 +17,7 @@ import {
   Loader2,
 } from "lucide-react"
 import type { CatalogItem } from "./types"
-import { BUTTON_TAP_SPRING, DECK_SPRING } from "./catalog-motion"
+import { BUTTON_TAP_SPRING } from "./catalog-motion"
 
 interface CartSourceLike {
   getQty: (ticketId: string) => number
