@@ -11,7 +11,8 @@ import { GlobalCartProvider, useGlobalCartContext } from "@/components/cart/Glob
 import { useGlobalCartIngressosFacade } from "@/lib/cart/ingressos-cart-facade"
 import type { IngressosCartFacadeValue } from "@/lib/cart/ingressos-cart-facade"
 import type { IngressosTicket } from "@/lib/ingressos/catalog-data"
-import { partitionTicketsForDeck } from "@/lib/ingressos/ingressos-catalog-adapter"
+import { buildIngressosGlobalCatalogItems } from "@/lib/cart/ingressos-global-catalog"
+import type { IngressosCitySlug } from "@/lib/ingressos/query-intent"
 
 export type IngressosCartContextValue = IngressosCartFacadeValue
 
@@ -42,14 +43,16 @@ function IngressosCartFacadeBridge({
  */
 export function IngressosCartProvider({
   tickets,
+  city = "caldas-novas",
   children,
 }: {
   tickets: IngressosTicket[]
+  city?: IngressosCitySlug
   children: ReactNode
 }) {
   const catalogItems = useMemo(
-    () => partitionTicketsForDeck(tickets, true, null),
-    [tickets],
+    () => buildIngressosGlobalCatalogItems(tickets, { city, enableHalfPrice: true }),
+    [tickets, city],
   )
   const catalogById = useMemo(
     () => Object.fromEntries(catalogItems.map((item) => [item.id, item])),

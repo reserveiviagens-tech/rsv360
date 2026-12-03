@@ -1,6 +1,6 @@
 # Fatia 4 — GlobalCart (ingressos + hotéis + combos)
 
-> **Status:** 4.1–4.3 em `develop` da branch (GlobalCart via `IngressosCartProvider` + VIP unificado no shell) · branch `feat/ingressos-global-cart-fatia4`  
+> **Status:** 4.1–4.4 na branch (GlobalCart + adapters hotéis/combos + decks multi-domínio) · branch `feat/ingressos-global-cart-fatia4`  
 > **Depende de:** merge do [PR #641](https://github.com/reserveiviagens-tech/rsv360/pull/641) (deck 3D + VIP + drawer)  
 > **Não objetivo desta fatia:** checkout multi-domínio em produção, migration backend hotéis na staging INC1.
 

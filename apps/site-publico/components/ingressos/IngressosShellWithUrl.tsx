@@ -24,7 +24,7 @@ export function IngressosShellWithUrl({ tickets }: { tickets: IngressosTicket[] 
   )
 
   return (
-    <IngressosCartProvider tickets={tickets}>
+    <IngressosCartProvider tickets={tickets} city={intent.city}>
       <IngressosCheckoutFlowProvider>
         <IngressosPageShell
           filteredTickets={filteredTickets}

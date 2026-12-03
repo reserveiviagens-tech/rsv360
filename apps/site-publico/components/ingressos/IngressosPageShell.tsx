@@ -9,6 +9,11 @@ import {
   getIngressosDeckTabs,
   partitionTicketsForDeck,
 } from "@/lib/ingressos/ingressos-catalog-adapter"
+import { buildComboCatalogItems, COMBOS_DECK_TAB } from "@/lib/ingressos/combos-catalog-adapter"
+import {
+  getPartnerHotelsCatalogItems,
+  HOTELS_DECK_TAB,
+} from "@/lib/hotels/hotels-catalog-adapter"
 import {
   isDevHalfPriceToggleVisible,
   isIngressosHalfPriceTabEnabled,
@@ -113,6 +118,12 @@ export function IngressosPageShell({
   const [lockedVipItem, setLockedVipItem] = useState<CatalogItem | null>(null)
 
   const handleDeckQuantityChange = (item: CatalogItem, nextQty: number) => {
+    if (item.domain === "combo") {
+      if (nextQty > 0 && comboRecommendation) {
+        addComboRecommendation(comboRecommendation)
+      }
+      return
+    }
     if (nextQty > 0 && !canPurchaseItem(item)) {
       setLockedVipItem(item)
       return
@@ -154,18 +165,46 @@ export function IngressosPageShell({
     [effectiveHalfPriceEnabled],
   )
 
+  const comboDeckItems = useMemo(
+    () => buildComboCatalogItems(filteredTickets, intent.city),
+    [filteredTickets, intent.city],
+  )
+
+  const hotelDeckItems = useMemo(
+    () => getPartnerHotelsCatalogItems({ limit: 6 }),
+    [],
+  )
+
   const quantitiesFromCart = useMemo(() => {
     const map: Record<string, number> = {}
-    for (const item of allSummaryItems) {
-      const qty = getQty(item.id)
-      if (qty > 0) map[item.id] = qty
-    }
-    for (const item of deckItems) {
+    const catalogSurfaces = [
+      ...allSummaryItems,
+      ...deckItems,
+      ...comboDeckItems,
+      ...hotelDeckItems,
+    ]
+    for (const item of catalogSurfaces) {
       const q = Math.max(0, getQty(item.id))
       if (q > 0) map[item.id] = q
     }
+    if (comboRecommendation && comboDeckItems.length > 0) {
+      const ticketQtys = comboRecommendation.ticketIds.map((id) => getQty(id))
+      const comboFilled =
+        ticketQtys.length > 0 && ticketQtys.every((qty) => qty > 0)
+      if (comboFilled) {
+        map[comboDeckItems[0].id] = Math.min(...ticketQtys)
+      }
+    }
     return map
-  }, [deckItems, allSummaryItems, state.lines, getQty])
+  }, [
+    deckItems,
+    allSummaryItems,
+    comboDeckItems,
+    hotelDeckItems,
+    comboRecommendation,
+    state.lines,
+    getQty,
+  ])
 
   const cartApi = useMemo(
     () => ({
@@ -775,6 +814,22 @@ export function IngressosPageShell({
             />
             </div>
 
+            {comboDeckItems.length > 0 ? (
+              <div className="w-full min-w-0 mt-6" data-testid="ingressos-combos-deck">
+                <CatalogDeck3D
+                  sectionTitle="Combos sugeridos"
+                  deckSubtitle="Multi-domínio · ingressos agrupados"
+                  items={comboDeckItems}
+                  tabs={[COMBOS_DECK_TAB]}
+                  quantities={quantitiesFromCart}
+                  onQuantityChange={handleDeckQuantityChange}
+                  userPoints={userPoints}
+                  isItemPurchasable={() => true}
+                  addButtonLabel="+ Adicionar combo"
+                />
+              </div>
+            ) : null}
+
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 -mt-2">
               {[
                 {
@@ -819,6 +874,21 @@ export function IngressosPageShell({
 
             {/* 3. VITRINE DE HOTÃ‰IS PARCEIROS */}
             <div id="hoteis" className="bg-slate-50 rounded-3xl p-6 border border-slate-200 space-y-4">
+              {hotelDeckItems.length > 0 ? (
+                <div className="w-full min-w-0" data-testid="ingressos-hotels-deck">
+                  <CatalogDeck3D
+                    sectionTitle="Hotéis parceiros"
+                    deckSubtitle="Prévia GlobalCart · checkout de hospedagem em breve"
+                    items={hotelDeckItems}
+                    tabs={[HOTELS_DECK_TAB]}
+                    quantities={quantitiesFromCart}
+                    onQuantityChange={handleDeckQuantityChange}
+                    userPoints={userPoints}
+                    isItemPurchasable={() => true}
+                    addButtonLabel="+ Reservar prévia"
+                  />
+                </div>
+              ) : null}
               <div className="flex items-center justify-between">
                 <div>
                   <h3 className="font-extrabold text-slate-900 text-base sm:text-lg">
