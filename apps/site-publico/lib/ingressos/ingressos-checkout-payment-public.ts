@@ -105,9 +105,7 @@ export type IngressosCardPaymentPublicResponse = {
   idempotentReplay: false
 }
 
-export function mapMercadoPagoPixToPublic(
-  raw: unknown,
-): IngressosPixPaymentPublicResponse {
+function buildPixPublicPayload(raw: unknown): IngressosPixPaymentPublicResponse {
   const detached = detachUntrustedPayload(raw)
   const r =
     detached && typeof detached === "object"
@@ -133,23 +131,22 @@ export function mapMercadoPagoPixToPublic(
   }
 }
 
-export function mapMercadoPagoCardToPublic(
-  raw: unknown,
-): IngressosCardPaymentPublicResponse {
+function buildCardPublicPayload(raw: unknown): IngressosCardPaymentPublicResponse {
   const detached = detachUntrustedPayload(raw)
   const r =
     detached && typeof detached === "object"
       ? (detached as Record<string, unknown>)
       : {}
 
-  const requires3ds =
-    r.status === "pending" && r.status_detail === "pending_challenge"
+  const status = coerceStatus(r.status)
+  const statusDetail = coerceStatusDetail(r.status_detail)
+  const requires3ds = status === "pending" && statusDetail === "pending_challenge"
 
   return {
     success: true,
     paymentId: coercePaymentId(r.id),
-    status: coerceStatus(r.status),
-    status_detail: coerceStatusDetail(r.status_detail),
+    status,
+    status_detail: statusDetail,
     installments: coerceInstallments(r.installments),
     transaction_amount: coerceAmount(r.transaction_amount),
     date_created: coerceIsoDate(r.date_created),
@@ -161,19 +158,42 @@ export function mapMercadoPagoCardToPublic(
   }
 }
 
+export function mapMercadoPagoPixToPublic(
+  raw: unknown,
+): IngressosPixPaymentPublicResponse {
+  return buildPixPublicPayload(raw)
+}
+
+export function mapMercadoPagoCardToPublic(
+  raw: unknown,
+): IngressosCardPaymentPublicResponse {
+  return buildCardPublicPayload(raw)
+}
+
+const JSON_RESPONSE_HEADERS = {
+  "Content-Type": "application/json; charset=utf-8",
+} as const
+
+/** Resposta HTTP sem NextResponse.json — fluxo único MP → coerção → string. */
+export function mercadoPagoPixToPublicHttpResponse(raw: unknown): NextResponse {
+  const payload = buildPixPublicPayload(raw)
+  return new NextResponse(JSON.stringify(payload), {
+    status: 200,
+    headers: JSON_RESPONSE_HEADERS,
+  })
+}
+
+export function mercadoPagoCardToPublicHttpResponse(raw: unknown): NextResponse {
+  const payload = buildCardPublicPayload(raw)
+  return new NextResponse(JSON.stringify(payload), {
+    status: 200,
+    headers: JSON_RESPONSE_HEADERS,
+  })
+}
+
 export function safeCheckoutPaymentLogMessage(error: unknown): string {
   if (error instanceof Error) {
     return error.name.slice(0, 64).replace(/[\r\n\u2028\u2029]/g, " ")
   }
   return "unknown_error"
-}
-
-/** Quebra taint CodeQL entre payload externo e HTTP response. */
-export function jsonIngressosPaymentPublicResponse(
-  body: IngressosPixPaymentPublicResponse | IngressosCardPaymentPublicResponse,
-): NextResponse {
-  const detached = detachUntrustedPayload(body) as
-    | IngressosPixPaymentPublicResponse
-    | IngressosCardPaymentPublicResponse
-  return NextResponse.json(detached)
 }

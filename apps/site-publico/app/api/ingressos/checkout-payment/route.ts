@@ -1,9 +1,8 @@
 import { NextRequest, NextResponse } from "next/server"
 import { mercadoPagoService } from "@/lib/mercadopago"
 import {
-  jsonIngressosPaymentPublicResponse,
-  mapMercadoPagoCardToPublic,
-  mapMercadoPagoPixToPublic,
+  mercadoPagoCardToPublicHttpResponse,
+  mercadoPagoPixToPublicHttpResponse,
 } from "@/lib/ingressos/ingressos-checkout-payment-public"
 
 type PaymentMethod = "pix" | "card"
@@ -96,9 +95,7 @@ export async function POST(request: NextRequest) {
       const pixResult =
         await mercadoPagoService.createPixPayment(pixPaymentData)
 
-      return jsonIngressosPaymentPublicResponse(
-        mapMercadoPagoPixToPublic(pixResult),
-      )
+      return mercadoPagoPixToPublicHttpResponse(pixResult)
     }
 
     const cardPaymentData = {
@@ -120,9 +117,7 @@ export async function POST(request: NextRequest) {
     const cardResult =
       await mercadoPagoService.createCardPayment(cardPaymentData)
 
-    return jsonIngressosPaymentPublicResponse(
-      mapMercadoPagoCardToPublic(cardResult),
-    )
+    return mercadoPagoCardToPublicHttpResponse(cardResult)
   } catch {
     console.error("[ingressos checkout-payment] payment_failed")
     return NextResponse.json(
