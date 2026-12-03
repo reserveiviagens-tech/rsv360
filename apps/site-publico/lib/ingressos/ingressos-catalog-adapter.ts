@@ -112,6 +112,7 @@ export function toCatalogItem(ticket: IngressosTicketInput): CatalogItem {
         : resolvedTab === "meia-entrada"
           ? "Tarifa legal mediante comprovação na portaria"
           : "Dia inteiro • Águas termais"),
+    description: ticket.description,
     badge:
       ticket.badge ??
       ticket.discountBadge ??

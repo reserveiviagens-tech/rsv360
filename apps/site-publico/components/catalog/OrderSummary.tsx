@@ -1,7 +1,11 @@
 "use client"
 
 import React, { useMemo } from "react"
-import { motion, AnimatePresence } from "framer-motion"
+import {
+  motion,
+  AnimatePresence,
+  useReducedMotion,
+} from "framer-motion"
 import {
   ShoppingBag,
   Trash2,
@@ -10,8 +14,10 @@ import {
   ArrowRight,
   ShieldCheck,
   Sparkles,
+  Loader2,
 } from "lucide-react"
 import type { CatalogItem } from "./types"
+import { BUTTON_TAP_SPRING, DECK_SPRING } from "./catalog-motion"
 
 interface CartSourceLike {
   getQty: (ticketId: string) => number
@@ -36,6 +42,8 @@ function SummaryBody({
   onRequestCheckout,
   isSubmitting,
 }: OrderSummaryProps) {
+  const prefersReducedMotion = useReducedMotion()
+
   const entries = useMemo(() => {
     return items
       .map((item) => ({
@@ -165,16 +173,54 @@ function SummaryBody({
           </span>
         </div>
 
-        <button
+        <motion.button
           type="button"
           data-testid="ingressos-begin-checkout"
           disabled={entries.length === 0 || isSubmitting}
+          whileTap={
+            prefersReducedMotion || isSubmitting
+              ? undefined
+              : { scale: 0.96 }
+          }
+          transition={BUTTON_TAP_SPRING}
           onClick={() => void onRequestCheckout()}
-          className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-3.5 text-sm font-bold text-white shadow-md transition hover:bg-emerald-700 active:scale-[0.98] disabled:cursor-not-allowed disabled:bg-slate-300"
+          className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-3.5 text-sm font-bold text-white shadow-md transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-300"
         >
-          <span>{isSubmitting ? "Processando..." : "Ir para pagamento"}</span>
-          <ArrowRight className="h-4 w-4" />
-        </button>
+          <AnimatePresence mode="wait" initial={false}>
+            {isSubmitting ? (
+              <motion.span
+                key="loading"
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={
+                  prefersReducedMotion ? { duration: 0 } : { duration: 0.2 }
+                }
+                className="flex items-center gap-2"
+              >
+                <Loader2
+                  className="h-4 w-4 shrink-0 animate-spin"
+                  aria-hidden
+                />
+                <span>Processando...</span>
+              </motion.span>
+            ) : (
+              <motion.span
+                key="idle"
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={
+                  prefersReducedMotion ? { duration: 0 } : { duration: 0.2 }
+                }
+                className="flex items-center gap-2"
+              >
+                <span>Ir para pagamento</span>
+                <ArrowRight className="h-4 w-4" />
+              </motion.span>
+            )}
+          </AnimatePresence>
+        </motion.button>
 
         <div className="flex items-center justify-center gap-1.5 text-[11px] font-medium text-slate-500">
           <ShieldCheck className="h-4 w-4 text-emerald-600" />
@@ -205,16 +251,31 @@ function SummaryBody({
                 </span>
               </div>
 
-              <button
+              <motion.button
                 type="button"
                 data-testid="ingressos-begin-checkout-mobile"
                 disabled={isSubmitting}
+                whileTap={
+                  prefersReducedMotion || isSubmitting
+                    ? undefined
+                    : { scale: 0.96 }
+                }
+                transition={BUTTON_TAP_SPRING}
                 onClick={() => void onRequestCheckout()}
-                className="flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-3 text-sm font-bold text-white shadow-md active:scale-95 disabled:bg-slate-300"
+                className="flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-3 text-sm font-bold text-white shadow-md disabled:bg-slate-300"
               >
-                <span>Ir para pagamento</span>
-                <ArrowRight className="h-4 w-4" />
-              </button>
+                {isSubmitting ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                    <span>...</span>
+                  </>
+                ) : (
+                  <>
+                    <span>Ir para pagamento</span>
+                    <ArrowRight className="h-4 w-4" />
+                  </>
+                )}
+              </motion.button>
             </div>
           </motion.div>
         )}

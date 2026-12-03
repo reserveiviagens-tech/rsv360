@@ -72,7 +72,7 @@ export function GhostOfferBadge({
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: -4, scale: 0.94 }}
           transition={GHOST_BADGE_SPRING}
-          className="pointer-events-none absolute bottom-2.5 left-3 z-20 inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-slate-900/80 px-3 py-1 text-[11px] font-bold text-amber-300 shadow-lg backdrop-blur-md"
+          className="pointer-events-none absolute bottom-2.5 left-3 z-20 inline-flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-slate-950/90 px-3 py-1 text-[11px] font-bold text-amber-300 shadow-lg"
         >
           <Sparkles className="h-3 w-3 shrink-0 text-amber-400" />
           <span>{benefitText}</span>

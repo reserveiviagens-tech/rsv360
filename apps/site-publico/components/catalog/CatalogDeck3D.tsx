@@ -1,7 +1,13 @@
 "use client"
 
 import React, { useState, useEffect, useMemo, useRef } from "react"
-import { motion, AnimatePresence, PanInfo, useReducedMotion } from "framer-motion"
+import {
+  motion,
+  AnimatePresence,
+  PanInfo,
+  useReducedMotion,
+  LayoutGroup,
+} from "framer-motion"
 import {
   Heart,
   Star,
@@ -15,11 +21,27 @@ import {
   Crown,
 } from "lucide-react"
 import type { CatalogItem, CatalogTabConfig } from "./types"
-import { DECK_SPRING, HEART_SPRING } from "./catalog-motion"
+import {
+  computeCardTransform,
+  computeDeckMetrics,
+  maxVisibleDistance,
+} from "./catalog-deck-layout"
+import {
+  CARD_CROSSFADE,
+  DECK_ACTIVE_HERO_LAYOUT_ID,
+  DECK_DRAG,
+  DECK_SPRING,
+  HEART_SPRING,
+  SHEET_BACKDROP,
+  TAB_SPRING,
+} from "./catalog-motion"
+import { CatalogItemDetailSheet } from "./CatalogItemDetailSheet"
 import { GhostOfferBadge } from "./GhostOfferBadge"
 
 interface CatalogDeck3DProps {
   sectionTitle: string
+  /** Legenda do mockup (Gemini) — canto superior direito do bloco de ingressos */
+  deckSubtitle?: string
   items: CatalogItem[]
   tabs?: CatalogTabConfig[]
   quantities: Record<string, number>
@@ -32,6 +54,7 @@ interface CatalogDeck3DProps {
 
 export function CatalogDeck3D({
   sectionTitle,
+  deckSubtitle = "Carrossel interativo Open Deck",
   items,
   tabs = [],
   quantities,
@@ -59,6 +82,7 @@ export function CatalogDeck3D({
     Record<string, number>
   >({})
   const [favorites, setFavorites] = useState<Record<string, boolean>>({})
+  const [detailItemId, setDetailItemId] = useState<string | null>(null)
 
   useEffect(() => {
     if (
@@ -75,6 +99,14 @@ export function CatalogDeck3D({
     return items.filter((item) => item.tabId === activeTabId)
   }, [items, enabledTabs, activeTabId])
 
+  const detailItem = useMemo(
+    () =>
+      detailItemId
+        ? (visibleItems.find((i) => i.id === detailItemId) ?? null)
+        : null,
+    [detailItemId, visibleItems],
+  )
+
   const activeTabConfig = enabledTabs.find((t) => t.id === activeTabId)
 
   useEffect(() => {
@@ -83,6 +115,15 @@ export function CatalogDeck3D({
       setActiveIndex(Math.min(1, visibleItems.length - 1))
     }
   }, [visibleItems.length, activeIndex])
+
+  useEffect(() => {
+    if (
+      detailItemId &&
+      !visibleItems.some((item) => item.id === detailItemId)
+    ) {
+      setDetailItemId(null)
+    }
+  }, [visibleItems, detailItemId])
 
   useEffect(() => {
     const el = stageRef.current
@@ -103,13 +144,12 @@ export function CatalogDeck3D({
     return () => window.removeEventListener("resize", updateWidth)
   }, [])
 
-  const isDesktop = stageWidth >= 640
-  const cardWidth = isDesktop
-    ? Math.min(272, Math.max(220, Math.floor(stageWidth * 0.34)))
-    : Math.min(280, Math.max(230, stageWidth - 88))
-  const lateralStep = isDesktop
-    ? Math.min(225, Math.max(155, Math.floor((stageWidth - cardWidth) * 0.44)))
-    : 64
+  const metrics = useMemo(
+    () => computeDeckMetrics(stageWidth),
+    [stageWidth],
+  )
+  const isLargeDesktop = stageWidth >= 1024
+  const visibleRadius = maxVisibleDistance(metrics.mode)
 
   const goTo = (index: number) => {
     const clamped = Math.max(0, Math.min(visibleItems.length - 1, index))
@@ -120,9 +160,15 @@ export function CatalogDeck3D({
     _: MouseEvent | TouchEvent | PointerEvent,
     info: PanInfo,
   ) => {
-    if (info.offset.x < -55 || info.velocity.x < -300) {
+    if (
+      info.offset.x < -DECK_DRAG.offsetThresholdPx ||
+      info.velocity.x < -DECK_DRAG.velocityThreshold
+    ) {
       goTo(activeIndex + 1)
-    } else if (info.offset.x > 55 || info.velocity.x > 300) {
+    } else if (
+      info.offset.x > DECK_DRAG.offsetThresholdPx ||
+      info.velocity.x > DECK_DRAG.velocityThreshold
+    ) {
       goTo(activeIndex - 1)
     }
   }
@@ -134,36 +180,53 @@ export function CatalogDeck3D({
     }))
   }
 
-  const handleStep = (
-    e: React.MouseEvent,
-    item: CatalogItem,
-    delta: number,
-  ) => {
-    e.stopPropagation()
+  const applyQuantityDelta = (item: CatalogItem, delta: number) => {
     const locked = isItemPurchasable ? !isItemPurchasable(item) : false
     if (locked) {
       onLockedVipClick?.(item)
       return
     }
 
-    const currentQty = quantities[item.id] || 0
+    const currentQty = Math.max(0, Number(quantities[item.id]) || 0)
     const nextQty = Math.max(0, currentQty + delta)
     onQuantityChange(item, nextQty)
     triggerBadge(item.id)
   }
 
+  const handleStep = (
+    e: React.MouseEvent,
+    item: CatalogItem,
+    delta: number,
+  ) => {
+    e.stopPropagation()
+    applyQuantityDelta(item, delta)
+  }
+
+  const openDetail = (item: CatalogItem) => {
+    setDetailItemId(item.id)
+  }
+
   return (
-    <div data-testid="catalog-deck-3d" className="w-full select-none py-2">
-      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <LayoutGroup id="ingressos-catalog-deck">
+    <div
+      data-testid="catalog-deck-3d"
+      className="w-full select-none rounded-3xl border border-slate-200/80 bg-gradient-to-b from-slate-50 via-white to-slate-50 px-2 py-3 shadow-sm sm:px-3 sm:py-4 lg:px-4"
+    >
+      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h2 className="text-lg font-extrabold text-slate-900">
+          <h2 className="text-lg font-extrabold text-slate-900 sm:text-xl">
             {sectionTitle}
           </h2>
           <p className="text-xs text-slate-500">
-            Mostrando {visibleItems.length > 0 ? activeIndex + 1 : 0} de{" "}
-            {visibleItems.length} opções
+            {visibleItems.length > 0 ? activeIndex + 1 : 0} de{" "}
+            {visibleItems.length} no deck
           </p>
         </div>
+        {deckSubtitle ? (
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400 sm:text-right">
+            {deckSubtitle}
+          </p>
+        ) : null}
 
         {enabledTabs.length > 1 && (
           <div
@@ -194,7 +257,7 @@ export function CatalogDeck3D({
                     <motion.span
                       layoutId={`tab-pill-${sectionTitle}`}
                       transition={
-                        prefersReducedMotion ? { duration: 0 } : DECK_SPRING
+                        prefersReducedMotion ? { duration: 0 } : TAB_SPRING
                       }
                       className="absolute inset-0 rounded-full bg-blue-600 shadow-sm"
                     />
@@ -215,28 +278,6 @@ export function CatalogDeck3D({
           </div>
         )}
 
-        <div className="hidden items-center gap-2 sm:flex">
-          <button
-            type="button"
-            data-testid="deck-prev-btn"
-            onClick={() => goTo(activeIndex - 1)}
-            disabled={activeIndex === 0}
-            aria-label="Anterior"
-            className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-sm transition hover:border-blue-400 hover:text-blue-600 disabled:opacity-35"
-          >
-            <ChevronLeft className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            data-testid="deck-next-btn"
-            onClick={() => goTo(activeIndex + 1)}
-            disabled={activeIndex >= visibleItems.length - 1}
-            aria-label="Próximo"
-            className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-sm transition hover:border-blue-400 hover:text-blue-600 disabled:opacity-35"
-          >
-            <ChevronRight className="h-4 w-4" />
-          </button>
-        </div>
       </div>
 
       <AnimatePresence>
@@ -253,42 +294,45 @@ export function CatalogDeck3D({
         )}
       </AnimatePresence>
 
-      <div
+      <motion.div
         ref={stageRef}
-        className="relative mx-auto flex h-[395px] w-full items-center justify-center overflow-hidden [perspective:1200px]"
+        style={{ height: metrics.stageHeightPx, perspective: metrics.perspective }}
+        animate={
+          prefersReducedMotion
+            ? {}
+            : {
+                filter: detailItemId ? "blur(5px)" : "blur(0px)",
+                scale: detailItemId ? 0.985 : 1,
+              }
+        }
+        transition={prefersReducedMotion ? { duration: 0 } : SHEET_BACKDROP}
+        className="relative mx-auto flex w-full items-center justify-center overflow-hidden rounded-2xl bg-slate-50/40 px-1 sm:px-2"
       >
-        <motion.div
-          drag={prefersReducedMotion ? false : "x"}
-          dragConstraints={{ left: 0, right: 0 }}
-          dragElastic={0.14}
-          onDragEnd={handleDragEnd}
-          className="relative flex h-full w-full cursor-grab items-center justify-center active:cursor-grabbing"
-        >
-          <AnimatePresence mode="popLayout">
-            {visibleItems.map((item, index) => {
+          <motion.div
+            drag={prefersReducedMotion ? false : "x"}
+            dragConstraints={{ left: 0, right: 0 }}
+            dragElastic={DECK_DRAG.elastic}
+            onDragEnd={handleDragEnd}
+            className="relative flex h-full w-full cursor-grab items-center justify-center active:cursor-grabbing [transform-style:preserve-3d]"
+          >
+            <AnimatePresence mode="sync">
+              {visibleItems.map((item, index) => {
               const dist = index - activeIndex
               const absDist = Math.abs(dist)
-              if (absDist > 1) return null
+              if (absDist > visibleRadius) return null
 
               const isActive = dist === 0
+              const transform = computeCardTransform(
+                dist,
+                metrics,
+                !!prefersReducedMotion,
+                isLargeDesktop,
+              )
               const isFav = !!favorites[item.id]
-              const qty = quantities[item.id] || 0
+              const qty = Math.max(0, Number(quantities[item.id]) || 0)
               const isVipLocked = isItemPurchasable
                 ? !isItemPurchasable(item)
                 : false
-
-              const xOffset = dist * lateralStep
-              const scale = prefersReducedMotion
-                ? 1
-                : isActive
-                  ? 1
-                  : isDesktop
-                    ? 0.89
-                    : 0.86
-              const rotateY = prefersReducedMotion
-                ? 0
-                : dist * (isDesktop ? -9 : -7)
-              const opacity = isActive ? 1 : isDesktop ? 0.94 : 0.6
 
               const requiredPts = item.gamification?.requiredPoints ?? 0
               const progressPct =
@@ -305,7 +349,8 @@ export function CatalogDeck3D({
                   data-testid={`deck-card-${item.id}`}
                   data-active={isActive ? "true" : "false"}
                   style={{
-                    width: cardWidth,
+                    width: metrics.cardWidth,
+                    height: metrics.cardHeightPx,
                     zIndex: isActive ? 30 : 20 - absDist,
                   }}
                   onClick={() => {
@@ -313,40 +358,88 @@ export function CatalogDeck3D({
                   }}
                   onMouseEnter={() => setHoveredId(item.id)}
                   onMouseLeave={() => setHoveredId(null)}
-                  initial={{ opacity: 0, scale: 0.86, x: xOffset }}
-                  animate={{
-                    x: xOffset,
-                    scale,
-                    rotateY,
-                    opacity,
-                  }}
-                  exit={{ opacity: 0, scale: 0.86 }}
-                  transition={
-                    prefersReducedMotion ? { duration: 0 } : DECK_SPRING
+                  initial={
+                    prefersReducedMotion
+                      ? { opacity: 0, scale: transform.scale * 0.94 }
+                      : {
+                          opacity: 0,
+                          scale: transform.scale * 0.9,
+                          filter: "blur(6px)",
+                          x: transform.x,
+                          y: transform.y,
+                        }
                   }
-                  className={`absolute flex h-[370px] flex-col overflow-hidden rounded-[24px] border bg-white transition-shadow ${
+                  animate={{
+                    x: transform.x,
+                    y: transform.y,
+                    scale: transform.scale,
+                    rotateY: transform.rotateY,
+                    opacity: transform.opacity,
+                    z: transform.z,
+                    filter: "blur(0px)",
+                  }}
+                  exit={
+                    prefersReducedMotion
+                      ? { opacity: 0, scale: 0.9 }
+                      : { opacity: 0, scale: 0.88, filter: "blur(5px)" }
+                  }
+                  transition={
+                    prefersReducedMotion
+                      ? { duration: 0 }
+                      : isActive
+                        ? DECK_SPRING
+                        : CARD_CROSSFADE
+                  }
+                  className={`absolute flex flex-col overflow-hidden rounded-[24px] border bg-white transition-shadow [backface-visibility:hidden] [transform-style:preserve-3d] ${
                     isActive
                       ? "border-blue-300 shadow-2xl shadow-blue-900/15"
-                      : "cursor-pointer border-slate-200 shadow-md hover:border-blue-200"
+                      : "pointer-events-auto cursor-pointer border-slate-200/80 shadow-md hover:border-blue-200"
                   }`}
                 >
-                  <div className="relative h-44 w-full shrink-0 overflow-hidden bg-gradient-to-br from-blue-600 to-cyan-500">
+                  <div
+                    className="relative w-full shrink-0 overflow-hidden bg-gradient-to-br from-blue-600 to-cyan-500"
+                    style={{ height: metrics.imageHeightPx }}
+                  >
                     {item.image && (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
+                      <motion.img
+                        layoutId={
+                          isActive &&
+                          !prefersReducedMotion &&
+                          detailItemId === null
+                            ? DECK_ACTIVE_HERO_LAYOUT_ID
+                            : undefined
+                        }
+                        layout
+                        transition={
+                          prefersReducedMotion ? { duration: 0 } : DECK_SPRING
+                        }
                         src={item.image}
                         alt={item.title}
                         draggable={false}
                         onError={(e) => {
                           e.currentTarget.style.display = "none"
                         }}
-                        className="h-full w-full object-cover"
+                        className="h-full w-full object-cover object-center"
                       />
                     )}
 
-                    <span className="absolute left-3 top-3 rounded-full bg-red-600 px-2.5 py-0.5 text-[11px] font-bold text-white shadow-sm">
+                    <div
+                      className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/55 via-black/20 to-transparent"
+                      aria-hidden
+                    />
+
+                    <motion.span
+                      layout="position"
+                      key={`${item.id}-${item.badge}`}
+                      initial={false}
+                      animate={{ opacity: isActive ? 1 : 0.85, scale: 1 }}
+                      transition={
+                        prefersReducedMotion ? { duration: 0 } : DECK_SPRING
+                      }
+                      className="absolute left-3 top-3 rounded-full bg-red-600 px-2.5 py-0.5 text-[11px] font-bold text-white shadow-sm"
+                    >
                       {item.badge}
-                    </span>
+                    </motion.span>
 
                     <motion.button
                       type="button"
@@ -360,9 +453,7 @@ export function CatalogDeck3D({
                         triggerBadge(item.id)
                       }}
                       aria-label={`Favoritar ${item.title}`}
-                      className={`absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full border border-white/40 bg-white/25 text-white ${
-                        isActive ? "backdrop-blur-md" : ""
-                      }`}
+                      className="absolute right-3 top-3 z-[2] flex h-8 w-8 items-center justify-center rounded-full border border-white/40 bg-black/35 text-white"
                     >
                       <Heart
                         className={`h-4 w-4 ${
@@ -371,12 +462,27 @@ export function CatalogDeck3D({
                       />
                     </motion.button>
 
-                    <GhostOfferBadge
-                      benefitText={item.ghostBenefit?.copy}
-                      isActive={isActive}
-                      isHovered={hoveredId === item.id}
-                      forceTriggerCount={badgeTriggerCount[item.id] || 0}
-                    />
+                    {isActive ? (
+                      <GhostOfferBadge
+                        benefitText={item.ghostBenefit?.copy}
+                        isActive={isActive}
+                        isHovered={hoveredId === item.id}
+                        forceTriggerCount={badgeTriggerCount[item.id] || 0}
+                      />
+                    ) : null}
+
+                    {isActive ? (
+                      <button
+                        type="button"
+                        data-testid={`deck-open-detail-${item.id}`}
+                        aria-label={`Ver detalhes de ${item.title}`}
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          openDetail(item)
+                        }}
+                        className="absolute inset-0 z-[1] cursor-pointer rounded-t-[24px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
+                      />
+                    ) : null}
                   </div>
 
                   <div className="flex flex-1 flex-col justify-between p-4">
@@ -431,15 +537,24 @@ export function CatalogDeck3D({
                             De R$ {item.originalPrice}
                           </span>
                         )}
-                        <span
+                        <motion.span
+                          layout="position"
                           data-testid={`deck-price-${item.id}`}
-                          className="text-lg font-black text-slate-900"
+                          initial={false}
+                          animate={{
+                            opacity: isActive ? 1 : 0.75,
+                            y: isActive ? 0 : 2,
+                          }}
+                          transition={
+                            prefersReducedMotion ? { duration: 0 } : DECK_SPRING
+                          }
+                          className="block text-lg font-black text-slate-900"
                         >
                           R$ {item.price}
                           <span className="text-xs font-semibold text-slate-500">
                             {item.priceSuffix ?? ",00"}
                           </span>
-                        </span>
+                        </motion.span>
                       </div>
 
                       {isVipLocked ? (
@@ -458,7 +573,7 @@ export function CatalogDeck3D({
                           <Lock className="h-3.5 w-3.5" />
                           <span>Conquistar</span>
                         </motion.button>
-                      ) : qty === 0 ? (
+                      ) : qty <= 0 ? (
                         <motion.button
                           type="button"
                           data-testid={`deck-add-${item.id}`}
@@ -505,25 +620,73 @@ export function CatalogDeck3D({
                   </div>
                 </motion.div>
               )
-            })}
-          </AnimatePresence>
-        </motion.div>
-      </div>
+              })}
+            </AnimatePresence>
+          </motion.div>
+      </motion.div>
 
-      <div className="mt-2 flex justify-center gap-1.5">
-        {visibleItems.map((item, idx) => (
-          <button
-            key={item.id}
-            type="button"
-            data-testid={`deck-dot-${idx}`}
-            onClick={() => goTo(idx)}
-            aria-label={item.title}
-            className={`h-2 rounded-full transition-all duration-300 ${
-              idx === activeIndex ? "w-7 bg-blue-600" : "w-2 bg-slate-300"
-            }`}
-          />
-        ))}
+      <div className="mt-4 flex items-center justify-center gap-3">
+        <button
+          type="button"
+          data-testid="deck-prev-btn"
+          onClick={() => goTo(activeIndex - 1)}
+          disabled={activeIndex === 0}
+          aria-label="Anterior"
+          className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-sm transition hover:border-blue-400 hover:text-blue-600 disabled:opacity-35"
+        >
+          <ChevronLeft className="h-4 w-4" />
+        </button>
+        <div className="flex items-center gap-1.5">
+          {visibleItems.map((item, idx) => (
+            <button
+              key={item.id}
+              type="button"
+              data-testid={`deck-dot-${idx}`}
+              onClick={() => goTo(idx)}
+              aria-label={item.title}
+              className={`h-2 rounded-full transition-all duration-300 ${
+                idx === activeIndex ? "w-7 bg-blue-600" : "w-2 bg-slate-300"
+              }`}
+            />
+          ))}
+        </div>
+        <button
+          type="button"
+          data-testid="deck-next-btn"
+          onClick={() => goTo(activeIndex + 1)}
+          disabled={activeIndex >= visibleItems.length - 1}
+          aria-label="Próximo"
+          className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-sm transition hover:border-blue-400 hover:text-blue-600 disabled:opacity-35"
+        >
+          <ChevronRight className="h-4 w-4" />
+        </button>
       </div>
     </div>
+
+    <CatalogItemDetailSheet
+      item={detailItem}
+      open={detailItem !== null}
+      onClose={() => setDetailItemId(null)}
+      quantity={
+        detailItem
+          ? Math.max(0, Number(quantities[detailItem.id]) || 0)
+          : 0
+      }
+      addButtonLabel={addButtonLabel}
+      userPoints={userPoints}
+      isVipLocked={
+        detailItem && isItemPurchasable
+          ? !isItemPurchasable(detailItem)
+          : false
+      }
+      onAdd={() => detailItem && applyQuantityDelta(detailItem, 1)}
+      onStep={(delta) => detailItem && applyQuantityDelta(detailItem, delta)}
+      onConquer={() => {
+        if (!detailItem) return
+        setDetailItemId(null)
+        onLockedVipClick?.(detailItem)
+      }}
+    />
+    </LayoutGroup>
   )
 }

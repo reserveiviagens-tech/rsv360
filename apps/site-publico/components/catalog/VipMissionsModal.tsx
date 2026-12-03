@@ -1,7 +1,7 @@
 "use client"
 
 import React, { useState, useMemo } from "react"
-import { motion, AnimatePresence } from "framer-motion"
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion"
 import {
   Crown,
   Sparkles,
@@ -15,7 +15,11 @@ import {
   Gift,
 } from "lucide-react"
 import type { CatalogItem } from "./types"
-import { DECK_SPRING } from "./catalog-motion"
+import {
+  DECK_SPRING,
+  SHEET_BACKDROP,
+  SHEET_SPRING,
+} from "./catalog-motion"
 
 export interface VipMission {
   id: string
@@ -63,13 +67,6 @@ export const DEFAULT_VIP_MISSIONS: VipMission[] = [
   },
 ]
 
-const MODAL_SPRING = {
-  type: "spring" as const,
-  stiffness: 300,
-  damping: 26,
-  mass: 0.9,
-}
-
 interface VipMissionsModalProps {
   lockedItem: CatalogItem | null
   basePoints: number
@@ -87,6 +84,7 @@ export function VipMissionsModal({
   onUnlockAndAdd,
   onClose,
 }: VipMissionsModalProps) {
+  const prefersReducedMotion = useReducedMotion()
   const [localCompleted, setLocalCompleted] = useState<string[]>([])
   const [justEarned, setJustEarned] = useState<number | null>(null)
 
@@ -156,17 +154,36 @@ export function VipMissionsModal({
       {lockedItem && (
         <motion.div
           data-testid="vip-missions-modal"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
+          initial={
+            prefersReducedMotion
+              ? { opacity: 0 }
+              : { opacity: 0, backdropFilter: "blur(0px)" }
+          }
+          animate={
+            prefersReducedMotion
+              ? { opacity: 1 }
+              : { opacity: 1, backdropFilter: "blur(12px)" }
+          }
           exit={{ opacity: 0 }}
+          transition={
+            prefersReducedMotion ? { duration: 0 } : SHEET_BACKDROP
+          }
           onClick={onClose}
-          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/75 p-0 backdrop-blur-md sm:items-center sm:p-4"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/75 p-0 sm:items-center sm:p-4"
         >
           <motion.div
-            initial={{ opacity: 0, y: 36, scale: 0.95 }}
+            initial={
+              prefersReducedMotion
+                ? { opacity: 0 }
+                : { opacity: 0, y: "38%", scale: 0.97 }
+            }
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 24, scale: 0.96 }}
-            transition={MODAL_SPRING}
+            exit={
+              prefersReducedMotion
+                ? { opacity: 0 }
+                : { opacity: 0, y: "28%", scale: 0.98 }
+            }
+            transition={prefersReducedMotion ? { duration: 0 } : SHEET_SPRING}
             onClick={(e) => e.stopPropagation()}
             className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-t-[28px] border border-amber-400/30 bg-slate-900 text-white shadow-2xl sm:rounded-[28px]"
           >
@@ -244,12 +261,26 @@ export function VipMissionsModal({
                 Missões disponíveis
               </p>
 
-              {DEFAULT_VIP_MISSIONS.map((mission) => {
+              {DEFAULT_VIP_MISSIONS.map((mission, missionIndex) => {
                 const done = completedSet.has(mission.id)
 
                 return (
-                  <div
+                  <motion.div
                     key={mission.id}
+                    initial={
+                      prefersReducedMotion
+                        ? false
+                        : { opacity: 0, y: 12 }
+                    }
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={
+                      prefersReducedMotion
+                        ? { duration: 0 }
+                        : {
+                            ...SHEET_SPRING,
+                            delay: 0.06 + missionIndex * 0.05,
+                          }
+                    }
                     className={`flex items-center justify-between gap-3 rounded-2xl border p-3.5 transition ${
                       done
                         ? "border-emerald-500/30 bg-emerald-500/10"
@@ -293,7 +324,7 @@ export function VipMissionsModal({
                     >
                       {done ? "Concluída" : mission.actionLabel}
                     </motion.button>
-                  </div>
+                  </motion.div>
                 )
               })}
             </div>
