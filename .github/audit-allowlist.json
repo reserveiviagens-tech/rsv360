@@ -21,6 +21,11 @@
       "reason": "Toolchain transitive (glob/minimatch); no direct prod dependency",
       "expires": "2026-12-31"
     },
+    "cross-spawn": {
+      "severity": "critical",
+      "reason": "Transitive via eslint/jest/execa; bump coordinated with Node toolchain PR",
+      "expires": "2026-12-31"
+    },
     "browserslist": {
       "severity": "high",
       "reason": "Toolchain transitive; bump coordinated with Next/Autoprefixer matrix",
@@ -29,6 +34,16 @@
     "dompurify": {
       "severity": "critical",
       "reason": "Override pinned 3.4.17 (GHSA follow-ups); residual npm audit until jspdf chain catches up",
+      "expires": "2026-12-31"
+    },
+    "socket.io-adapter": {
+      "severity": "high",
+      "reason": "Socket.IO server transitive; aligned with socket.io major bump PR",
+      "expires": "2026-12-31"
+    },
+    "socket.io-client": {
+      "severity": "high",
+      "reason": "Realtime client transitive; bump with socket.io stack upgrade",
       "expires": "2026-12-31"
     },
     "engine.io": {

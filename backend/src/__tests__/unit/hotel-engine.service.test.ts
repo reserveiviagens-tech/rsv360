@@ -88,11 +88,13 @@ describe('Hotel Engine Service (Onda 5)', () => {
       expect(quote.hotel.hotelId).toBe('lacqua-diroma');
       expect(quote.acomodacao?.id).toBe(101);
       expect(quote.stay.nights).toBe(3);
-      expect(quote.pricing.grossTotalCents).toBe(105000); // 3 * 350 = 1050.00
+      // Dez/2026 = alta temporada (×1.30): 3 × R$ 350 × 1.30 = R$ 1.365,00
+      expect(quote.pricing.grossTotalCents).toBe(136500);
+      expect(quote.pricing.seasonalMultiplier).toBe(1.30);
       expect(quote.partnerSplit.hasCommercialPartner).toBe(true);
       expect(quote.partnerSplit.partnerId).toBe('00000000-0000-0000-0000-000000000001');
-      expect(quote.partnerSplit.partnerShareCents).toBe(84000); // 80% de 1050.00 = 840.00
-      expect(quote.partnerSplit.platformShareCents).toBe(21000); // 20% de 1050.00 = 210.00
+      expect(quote.partnerSplit.partnerShareCents).toBe(109200); // 80% de 1365.00
+      expect(quote.partnerSplit.platformShareCents).toBe(27300); // 20% de 1365.00
       expect(quote.partnerSplit.snapshotPolicy?.termsId).toBe('22222222-2222-2222-2222-222222222222');
     });
 
@@ -156,15 +158,15 @@ describe('Hotel Engine Service (Onda 5)', () => {
     it('aplica multiplicadores de sazonalidade corretos conforme o mes', async () => {
       const { getSeasonalMultiplier } = await import('../../../../server/modules/acomodacoes/services/hotel-engine.service');
       
-      const altaDezembro = getSeasonalMultiplier(new Date('2026-12-15'));
+      const altaDezembro = getSeasonalMultiplier(new Date(Date.UTC(2026, 11, 15)));
       expect(altaDezembro.multiplier).toBe(1.30);
       expect(altaDezembro.seasonName).toBe('alta_temporada');
 
-      const mediaOutubro = getSeasonalMultiplier(new Date('2026-10-10'));
+      const mediaOutubro = getSeasonalMultiplier(new Date(Date.UTC(2026, 9, 10)));
       expect(mediaOutubro.multiplier).toBe(1.15);
       expect(mediaOutubro.seasonName).toBe('media_temporada');
 
-      const baixaNovembro = getSeasonalMultiplier(new Date('2026-11-20'));
+      const baixaNovembro = getSeasonalMultiplier(new Date(Date.UTC(2026, 10, 20)));
       expect(baixaNovembro.multiplier).toBe(1.0);
       expect(baixaNovembro.seasonName).toBe('baixa_temporada');
     });

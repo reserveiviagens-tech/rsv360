@@ -33,11 +33,21 @@ export function calculateHaversineDistanceKm(lat1: number, lon1: number, lat2: n
   return Math.round(R * c * 100) / 100;
 }
 
+/** Interpreta datas de estadia YYYY-MM-DD em calendário UTC (sem drift de fuso). */
+export function parseCalendarDateIso(iso: string): Date {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso.trim());
+  if (!match) return new Date(iso);
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  return new Date(Date.UTC(year, month - 1, day));
+}
+
 /**
  * Calculador de multiplicador sazonal baseado em alta/baixa temporada de turismo
  */
 export function getSeasonalMultiplier(checkInDate: Date): { multiplier: number; seasonName: string } {
-  const month = checkInDate.getMonth() + 1;
+  const month = checkInDate.getUTCMonth() + 1;
   if (month === 12 || month === 1 || month === 7) return { multiplier: 1.30, seasonName: 'alta_temporada' };
   if (month === 2 || month === 10) return { multiplier: 1.15, seasonName: 'media_temporada' };
   return { multiplier: 1.0, seasonName: 'baixa_temporada' };
@@ -458,8 +468,8 @@ export class HotelEngineService {
     const dailyRate = selectedAcomodacao?.precoDiaria ?? 250;
     const dailyRateCents = Math.round(dailyRate * 100);
 
-    const dIn = new Date(input.checkIn);
-    const dOut = new Date(input.checkOut);
+    const dIn = parseCalendarDateIso(input.checkIn);
+    const dOut = parseCalendarDateIso(input.checkOut);
     const diffMs = dOut.getTime() - dIn.getTime();
     const nights = Math.max(1, Math.round(diffMs / (1000 * 60 * 60 * 24)));
 
