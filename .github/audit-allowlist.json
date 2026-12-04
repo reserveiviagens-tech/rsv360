@@ -32,7 +32,7 @@
       "expires": "2026-12-31"
     },
     "dompurify": {
-      "severity": "critical",
+      "severity": "high",
       "reason": "Override pinned 3.4.17 (GHSA follow-ups); residual npm audit until jspdf chain catches up",
       "expires": "2026-12-31"
     },
