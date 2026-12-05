@@ -7,6 +7,7 @@ import {
   PanInfo,
   useReducedMotion,
   LayoutGroup,
+  type Transition,
 } from "framer-motion"
 import {
   Heart,
@@ -25,6 +26,7 @@ import {
   computeCardTransform,
   computeDeckMetrics,
   maxVisibleDistance,
+  RSV_DECK_COVERFLOW_MIN_STAGE_WIDTH,
 } from "./catalog-deck-layout"
 import {
   CARD_CROSSFADE,
@@ -37,6 +39,20 @@ import {
 } from "./catalog-motion"
 import { CatalogItemDetailSheet } from "./CatalogItemDetailSheet"
 import { GhostOfferBadge } from "./GhostOfferBadge"
+
+// Spring específica do deck — não afeta outros componentes
+const DECK_SPRING_SPECIFIC: Transition = {
+  type: "spring",
+  stiffness: 150,
+  damping: 23,
+  mass: 0.9,
+}
+
+// Transição local curta e suave para movimento reduzido (~0,22s), mantendo profundidade e rotação rasa
+const DECK_REDUCED_MOTION_TRANSITION: Transition = {
+  duration: 0.22,
+  ease: [0.22, 1, 0.36, 1],
+}
 
 interface CatalogDeck3DProps {
   sectionTitle: string
@@ -145,7 +161,10 @@ export function CatalogDeck3D({
   }, [])
 
   const metrics = useMemo(
-    () => computeDeckMetrics(stageWidth),
+    () =>
+      computeDeckMetrics(stageWidth, {
+        minCoverflowWidth: RSV_DECK_COVERFLOW_MIN_STAGE_WIDTH,
+      }),
     [stageWidth],
   )
   const isLargeDesktop = stageWidth >= 1024
@@ -385,9 +404,9 @@ export function CatalogDeck3D({
                   }
                   transition={
                     prefersReducedMotion
-                      ? { duration: 0 }
+                      ? DECK_REDUCED_MOTION_TRANSITION
                       : isActive
-                        ? DECK_SPRING
+                        ? DECK_SPRING_SPECIFIC
                         : CARD_CROSSFADE
                   }
                   className={`absolute flex flex-col overflow-hidden rounded-[24px] border bg-white transition-shadow [backface-visibility:hidden] [transform-style:preserve-3d] ${
@@ -411,7 +430,9 @@ export function CatalogDeck3D({
                         }
                         layout
                         transition={
-                          prefersReducedMotion ? { duration: 0 } : DECK_SPRING
+                          prefersReducedMotion
+                            ? DECK_REDUCED_MOTION_TRANSITION
+                            : DECK_SPRING_SPECIFIC
                         }
                         src={item.image}
                         alt={item.title}
@@ -434,7 +455,9 @@ export function CatalogDeck3D({
                       initial={false}
                       animate={{ opacity: isActive ? 1 : 0.85, scale: 1 }}
                       transition={
-                        prefersReducedMotion ? { duration: 0 } : DECK_SPRING
+                        prefersReducedMotion
+                          ? DECK_REDUCED_MOTION_TRANSITION
+                          : DECK_SPRING_SPECIFIC
                       }
                       className="absolute left-3 top-3 rounded-full bg-red-600 px-2.5 py-0.5 text-[11px] font-bold text-white shadow-sm"
                     >
@@ -546,7 +569,9 @@ export function CatalogDeck3D({
                             y: isActive ? 0 : 2,
                           }}
                           transition={
-                            prefersReducedMotion ? { duration: 0 } : DECK_SPRING
+                            prefersReducedMotion
+                              ? DECK_REDUCED_MOTION_TRANSITION
+                              : DECK_SPRING_SPECIFIC
                           }
                           className="block text-lg font-black text-slate-900"
                         >
