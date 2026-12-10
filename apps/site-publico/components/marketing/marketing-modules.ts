@@ -6,6 +6,7 @@ import {
   Megaphone,
   MessageCircle,
   Radio,
+  Users,
 } from 'lucide-react';
 
 export type MarketingModule = {
@@ -25,6 +26,14 @@ export const MARKETING_MODULES: MarketingModule[] = [
     icon: Megaphone,
     status: 'Pronto',
     statusClass: 'bg-emerald-100 text-emerald-800',
+  },
+  {
+    title: 'Públicos',
+    description: 'Segmentos B2C e B2B, regras de inclusão, exclusão e origem dos dados.',
+    href: '/marketing/audiences',
+    icon: Users,
+    status: 'MVP',
+    statusClass: 'bg-amber-100 text-amber-800',
   },
   {
     title: 'Analytics',
