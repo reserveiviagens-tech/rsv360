@@ -1,5 +1,8 @@
 /** Respostas públicas do checkout ingressos — whitelist (CodeQL / dados externos). */
 
+import { NextResponse } from "next/server"
+import { z } from "zod"
+
 const MAX_STR = 256
 
 /** Quebra cadeia de taint do fetch antes da coerção (CodeQL). */
@@ -103,9 +106,7 @@ export type IngressosCardPaymentPublicResponse = {
   idempotentReplay: false
 }
 
-export function mapMercadoPagoPixToPublic(
-  raw: unknown,
-): IngressosPixPaymentPublicResponse {
+function buildPixPublicPayload(raw: unknown): IngressosPixPaymentPublicResponse {
   const detached = detachUntrustedPayload(raw)
   const r =
     detached && typeof detached === "object"
@@ -131,23 +132,22 @@ export function mapMercadoPagoPixToPublic(
   }
 }
 
-export function mapMercadoPagoCardToPublic(
-  raw: unknown,
-): IngressosCardPaymentPublicResponse {
+function buildCardPublicPayload(raw: unknown): IngressosCardPaymentPublicResponse {
   const detached = detachUntrustedPayload(raw)
   const r =
     detached && typeof detached === "object"
       ? (detached as Record<string, unknown>)
       : {}
 
-  const requires3ds =
-    r.status === "pending" && r.status_detail === "pending_challenge"
+  const status = coerceStatus(r.status)
+  const statusDetail = coerceStatusDetail(r.status_detail)
+  const requires3ds = status === "pending" && statusDetail === "pending_challenge"
 
   return {
     success: true,
     paymentId: coercePaymentId(r.id),
-    status: coerceStatus(r.status),
-    status_detail: coerceStatusDetail(r.status_detail),
+    status,
+    status_detail: statusDetail,
     installments: coerceInstallments(r.installments),
     transaction_amount: coerceAmount(r.transaction_amount),
     date_created: coerceIsoDate(r.date_created),
@@ -157,6 +157,104 @@ export function mapMercadoPagoCardToPublic(
       : undefined,
     idempotentReplay: false,
   }
+}
+
+/** Segunda passagem de coerção (quebra taint CodeQL antes do JSON HTTP). */
+function reCoercePixPayload(
+  payload: IngressosPixPaymentPublicResponse,
+): IngressosPixPaymentPublicResponse {
+  const qr = coerceQr(payload.qr_code)
+  const qrB64 = coerceQr(payload.qr_code_base64)
+  return {
+    success: true,
+    paymentId: coercePaymentId(payload.paymentId),
+    status: coerceStatus(payload.status),
+    status_detail: coerceStatusDetail(payload.status_detail),
+    qr_code: qr,
+    qrCode: qr,
+    qr_code_base64: qrB64,
+    qrCodeBase64: qrB64,
+    transaction_amount: coerceAmount(payload.transaction_amount),
+    date_created: coerceIsoDate(payload.date_created),
+    date_of_expiration: coerceIsoDate(payload.date_of_expiration),
+    idempotentReplay: false,
+  }
+}
+
+function reCoerceCardPayload(
+  payload: IngressosCardPaymentPublicResponse,
+): IngressosCardPaymentPublicResponse {
+  const status = coerceStatus(payload.status)
+  const statusDetail = coerceStatusDetail(payload.status_detail)
+  const requires3ds = status === "pending" && statusDetail === "pending_challenge"
+  return {
+    success: true,
+    paymentId: coercePaymentId(payload.paymentId),
+    status,
+    status_detail: statusDetail,
+    installments: coerceInstallments(payload.installments),
+    transaction_amount: coerceAmount(payload.transaction_amount),
+    date_created: coerceIsoDate(payload.date_created),
+    requires_3ds: requires3ds ? true : undefined,
+    three_ds_info: requires3ds
+      ? coerceThreeDsInfo(payload.three_ds_info)
+      : undefined,
+    idempotentReplay: false,
+  }
+}
+
+export function mapMercadoPagoPixToPublic(
+  raw: unknown,
+): IngressosPixPaymentPublicResponse {
+  return reCoercePixPayload(buildPixPublicPayload(raw))
+}
+
+export function mapMercadoPagoCardToPublic(
+  raw: unknown,
+): IngressosCardPaymentPublicResponse {
+  return reCoerceCardPayload(buildCardPublicPayload(raw))
+}
+
+/** Schema Zod: barreira de sanitização CodeQL antes de NextResponse.json. */
+const pixPublicHttpSchema = z.object({
+  success: z.literal(true),
+  paymentId: z.string().max(64),
+  status: z.string().max(48),
+  status_detail: z.string().max(80).optional(),
+  qr_code: z.string().max(MAX_QR).optional(),
+  qrCode: z.string().max(MAX_QR).optional(),
+  qr_code_base64: z.string().max(MAX_QR).optional(),
+  qrCodeBase64: z.string().max(MAX_QR).optional(),
+  transaction_amount: z.number().nonnegative().optional(),
+  date_created: z.string().max(40).optional(),
+  date_of_expiration: z.string().max(40).optional(),
+  idempotentReplay: z.literal(false),
+})
+
+const cardPublicHttpSchema = z.object({
+  success: z.literal(true),
+  paymentId: z.string().max(64),
+  status: z.string().max(48),
+  status_detail: z.string().max(80).optional(),
+  installments: z.number().int().min(1).max(24).optional(),
+  transaction_amount: z.number().nonnegative().optional(),
+  date_created: z.string().max(40).optional(),
+  requires_3ds: z.boolean().optional(),
+  three_ds_info: z
+    .object({ external_resource_url: z.string().url().optional() })
+    .optional(),
+  idempotentReplay: z.literal(false),
+})
+
+/** Resposta HTTP: MP raw → whitelist → Zod.parse → NextResponse.json. */
+export function mercadoPagoPixToPublicHttpResponse(raw: unknown): NextResponse {
+  const safe = pixPublicHttpSchema.parse(mapMercadoPagoPixToPublic(raw))
+  return NextResponse.json(safe)
+}
+
+export function mercadoPagoCardToPublicHttpResponse(raw: unknown): NextResponse {
+  const safe = cardPublicHttpSchema.parse(mapMercadoPagoCardToPublic(raw))
+  return NextResponse.json(safe)
 }
 
 export function safeCheckoutPaymentLogMessage(error: unknown): string {
