@@ -18,8 +18,6 @@ import Image from "next/image"
 import Link from "next/link"
 import {
   Clock,
-  Flame,
-  UserCheck,
   Calendar,
   Compass,
   Check,

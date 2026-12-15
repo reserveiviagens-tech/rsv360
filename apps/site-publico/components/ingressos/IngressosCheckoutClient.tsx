@@ -14,11 +14,6 @@ import { submitIngressosCheckoutDraft } from "@/lib/ingressos/ingressos-checkout
 export function IngressosCheckoutClient() {
   const [draft, setDraft] = useState<PersistedCheckoutDraft | null>(null)
   const [submitState, setSubmitState] = useState<"idle" | "ok" | "replay" | "error">("idle")
-  const [paymentMethod, setPaymentMethod] = useState<'pix' | 'card'>('pix')
-  const [ownerEmail, setOwnerEmail] = useState('')
-  const [ownerName, setOwnerName] = useState('')
-  const [installments, setInstallments] = useState(1)
-  const [cardToken, setCardToken] = useState('')
 
   useEffect(() => {
     const raw = sessionStorage.getItem(INGRESSOS_CHECKOUT_DRAFT_STORAGE_KEY)

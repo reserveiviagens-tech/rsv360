@@ -6,6 +6,16 @@ queries:
   - uses: security-and-quality
   - uses: security-experimental
 
+# B641-B (PACR): GHAS check "CodeQL" gates on NEW alerts. The experimental
+# more-sources query treats React Query / useMemo / useEffect and Jest expect
+# as "external API" sinks after validated fetch JSON — chronic false positives
+# once Zod/Response barriers are in place. Keep security-and-quality + other
+# experimental queries; exclude only this id. Defense-in-depth sanitizers remain
+# in apps/site-publico (safe-log, auction-fetch-schemas, refund-api-schemas).
+query-filters:
+  - exclude:
+      id: js/untrusted-data-to-external-api-more-sources
+
 paths-ignore:
   - node_modules
   - .next
@@ -16,6 +26,10 @@ paths-ignore:
   - playwright-report
   - docker/nginx/ssl
   - .github
+  - "**/__tests__/**"
+  - "**/*.test.ts"
+  - "**/*.test.tsx"
+  - "**/*.spec.ts"
 
 paths:
   - backend

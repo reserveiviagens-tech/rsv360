@@ -3,7 +3,7 @@
  * Validação de catálogo de hotéis, enriquecimento de termos comerciais e cálculo de split
  */
 
-import { describe, it, expect, beforeEach, jest } from '@jest/globals';
+import { describe, it, expect, jest } from '@jest/globals';
 import { hotelEngineService } from '../../../../server/modules/acomodacoes/services/hotel-engine.service';
 import { computeEarningCents } from '../../../../server/modules/partners/services/partner-commercial-terms.util';
 

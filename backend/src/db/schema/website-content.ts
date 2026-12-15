@@ -2,7 +2,7 @@
  * Drizzle Schema: Tabela legada website_content (Fase 3 - Migração de Hotéis)
  */
 
-import { integer, jsonb, pgTable, serial, text, timestamp, varchar } from 'drizzle-orm/pg-core';
+import { jsonb, pgTable, serial, text, timestamp, varchar } from 'drizzle-orm/pg-core';
 
 export const websiteContent = pgTable('website_content', {
   id: serial('id').primaryKey(),
