@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Clock } from 'lucide-react';
 
 interface AuctionTimerProps {
@@ -16,9 +16,14 @@ export function AuctionTimer({ endDate, onExpire }: AuctionTimerProps) {
     seconds: number;
   } | null>(null);
 
+  const endTimestamp = useMemo(() => {
+    const parsed = new Date(endDate).getTime();
+    return Number.isFinite(parsed) ? parsed : 0;
+  }, [endDate]);
+
   useEffect(() => {
     const calculateTimeRemaining = () => {
-      const end = new Date(endDate).getTime();
+      const end = endTimestamp;
       const now = new Date().getTime();
       const difference = end - now;
 
@@ -42,7 +47,7 @@ export function AuctionTimer({ endDate, onExpire }: AuctionTimerProps) {
     const interval = setInterval(calculateTimeRemaining, 1000);
 
     return () => clearInterval(interval);
-  }, [endDate, onExpire]);
+  }, [endTimestamp, onExpire]);
 
   if (!timeRemaining) {
     return (

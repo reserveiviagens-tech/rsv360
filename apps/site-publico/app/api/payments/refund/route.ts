@@ -6,6 +6,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { processRefund, getRefundHistory } from '@/lib/mercadopago-boleto-refund-reports';
 import { jsonInternalError } from '@/lib/api-error';
+import {
+  refundHistoryJsonResponse,
+  refundJsonResponse,
+} from '@/lib/schemas/refund-api-schemas';
 
 export async function POST(request: NextRequest) {
   try {
@@ -45,7 +49,7 @@ export async function POST(request: NextRequest) {
         ? result.amount
         : undefined;
 
-    return NextResponse.json({
+    return refundJsonResponse({
       success: true,
       message: 'Reembolso processado com sucesso',
       data: {
@@ -86,7 +90,7 @@ export async function GET(request: NextRequest) {
       return { id, amount, status };
     });
 
-    return NextResponse.json({
+    return refundHistoryJsonResponse({
       success: true,
       data,
     });

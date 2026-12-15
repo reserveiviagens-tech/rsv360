@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createEnhancedSplitPayment, processParticipantPayment, sendPaymentReminders } from '@/lib/enhanced-split-payment';
 import { jsonInternalError } from '@/lib/api-error';
+import { safeLogMessage } from '@/lib/safe-log';
 
 // POST: Criar split payment avançado
 export async function POST(req: NextRequest) {
@@ -59,8 +60,14 @@ export async function PUT(req: NextRequest) {
     );
 
     return NextResponse.json({ success, message: success ? 'Pagamento processado' : 'Erro ao processar pagamento' });
-  } catch (error: any) {
-    console.error('Erro ao processar pagamento:', error);
+  } catch (error: unknown) {
+    console.error(
+      JSON.stringify({
+        level: 'error',
+        event: 'split_payment_process_failed',
+        detail: safeLogMessage(error),
+      }),
+    );
     return jsonInternalError(error);
   }
 }

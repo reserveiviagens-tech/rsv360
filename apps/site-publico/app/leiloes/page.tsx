@@ -4,6 +4,7 @@ import { Suspense, useState, useMemo, useRef, useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import { useAuctions, type Auction } from '@/hooks/useAuctions';
+import { revalidateAuctionList } from '@/lib/schemas/auction-fetch-schemas';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCaldasNovasHotels } from '@/hooks/useHotels';
 import type { Hotel } from '@/hooks/useWebsiteData';
@@ -62,7 +63,9 @@ function LeiloesClientContent() {
   }), [regionSearch, checkIn, checkOut, filters.minPrice, filters.maxPrice]);
 
   // Buscar leilões (filtros conectados)
-  const { auctions, loading: auctionsLoading, error: auctionsError } = useAuctions(auctionFilters);
+  const { auctions: rawAuctions, loading: auctionsLoading, error: auctionsError } = useAuctions(auctionFilters);
+
+  const auctions = useMemo(() => revalidateAuctionList(rawAuctions), [rawAuctions]);
 
   // Buscar hotéis de Caldas Novas
   const { hotels, loading: hotelsLoading } = useCaldasNovasHotels({
