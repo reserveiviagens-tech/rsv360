@@ -40,7 +40,7 @@ export async function POST(request: NextRequest) {
       typeof result.refund_id === 'string' || typeof result.refund_id === 'number'
         ? String(result.refund_id).slice(0, 64)
         : '';
-    const amount =
+    const refundedAmount =
       typeof result.amount === 'number' && Number.isFinite(result.amount)
         ? result.amount
         : undefined;
@@ -50,7 +50,7 @@ export async function POST(request: NextRequest) {
       message: 'Reembolso processado com sucesso',
       data: {
         refund_id: refundId,
-        amount,
+        amount: refundedAmount,
       },
     });
   } catch (error: unknown) {
