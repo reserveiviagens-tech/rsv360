@@ -1,6 +1,7 @@
 /** Respostas públicas do checkout ingressos — whitelist (CodeQL / dados externos). */
 
 import { NextResponse } from "next/server"
+import { z } from "zod"
 
 const MAX_STR = 256
 
@@ -202,14 +203,6 @@ function reCoerceCardPayload(
   }
 }
 
-function pixPublicJsonString(raw: unknown): string {
-  return JSON.stringify(reCoercePixPayload(buildPixPublicPayload(raw)))
-}
-
-function cardPublicJsonString(raw: unknown): string {
-  return JSON.stringify(reCoerceCardPayload(buildCardPublicPayload(raw)))
-}
-
 export function mapMercadoPagoPixToPublic(
   raw: unknown,
 ): IngressosPixPaymentPublicResponse {
@@ -222,23 +215,46 @@ export function mapMercadoPagoCardToPublic(
   return reCoerceCardPayload(buildCardPublicPayload(raw))
 }
 
-const JSON_RESPONSE_HEADERS = {
-  "Content-Type": "application/json; charset=utf-8",
-} as const
+/** Schema Zod: barreira de sanitização CodeQL antes de NextResponse.json. */
+const pixPublicHttpSchema = z.object({
+  success: z.literal(true),
+  paymentId: z.string().max(64),
+  status: z.string().max(48),
+  status_detail: z.string().max(80).optional(),
+  qr_code: z.string().max(MAX_QR).optional(),
+  qrCode: z.string().max(MAX_QR).optional(),
+  qr_code_base64: z.string().max(MAX_QR).optional(),
+  qrCodeBase64: z.string().max(MAX_QR).optional(),
+  transaction_amount: z.number().nonnegative().optional(),
+  date_created: z.string().max(40).optional(),
+  date_of_expiration: z.string().max(40).optional(),
+  idempotentReplay: z.literal(false),
+})
 
-/** Resposta HTTP: MP raw → coerção dupla → string JSON. */
+const cardPublicHttpSchema = z.object({
+  success: z.literal(true),
+  paymentId: z.string().max(64),
+  status: z.string().max(48),
+  status_detail: z.string().max(80).optional(),
+  installments: z.number().int().min(1).max(24).optional(),
+  transaction_amount: z.number().nonnegative().optional(),
+  date_created: z.string().max(40).optional(),
+  requires_3ds: z.boolean().optional(),
+  three_ds_info: z
+    .object({ external_resource_url: z.string().url().optional() })
+    .optional(),
+  idempotentReplay: z.literal(false),
+})
+
+/** Resposta HTTP: MP raw → whitelist → Zod.parse → NextResponse.json. */
 export function mercadoPagoPixToPublicHttpResponse(raw: unknown): NextResponse {
-  return new NextResponse(pixPublicJsonString(raw), {
-    status: 200,
-    headers: JSON_RESPONSE_HEADERS,
-  })
+  const safe = pixPublicHttpSchema.parse(mapMercadoPagoPixToPublic(raw))
+  return NextResponse.json(safe)
 }
 
 export function mercadoPagoCardToPublicHttpResponse(raw: unknown): NextResponse {
-  return new NextResponse(cardPublicJsonString(raw), {
-    status: 200,
-    headers: JSON_RESPONSE_HEADERS,
-  })
+  const safe = cardPublicHttpSchema.parse(mapMercadoPagoCardToPublic(raw))
+  return NextResponse.json(safe)
 }
 
 export function safeCheckoutPaymentLogMessage(error: unknown): string {
