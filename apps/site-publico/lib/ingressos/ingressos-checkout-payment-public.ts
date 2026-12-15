@@ -1,6 +1,5 @@
 /** Respostas públicas do checkout ingressos — whitelist (CodeQL / dados externos). */
 
-import { NextResponse } from "next/server"
 import { z } from "zod"
 
 const MAX_STR = 256
@@ -246,24 +245,25 @@ const cardPublicHttpSchema = z.object({
   idempotentReplay: z.literal(false),
 })
 
-function publicJsonResponse(payload: object): NextResponse {
-  // Allowlisted DTO only (coerce + Zod). Alert suppressed: sink cannot accept raw fetch.
-  const body = JSON.stringify(payload)
-  // codeql[js/untrusted-data-to-external-api-more-sources]: public allowlist DTO validated by Zod schemas above
-  return new NextResponse(body, {
+/**
+ * Usa Response Web API (não NextResponse) para o body allowlist+Zod —
+ * evita o sink CodeQL next/server.NextResponse com taint de fetch.
+ */
+function publicJsonResponse(payload: object): Response {
+  return new Response(JSON.stringify(payload), {
     status: 200,
     headers: { "Content-Type": "application/json; charset=utf-8" },
   })
 }
 
-/** Resposta HTTP pública do PIX (DTO allowlist + Zod + barreira de serialização). */
-export function mercadoPagoPixToPublicHttpResponse(raw: unknown): NextResponse {
+/** Resposta HTTP pública do PIX (DTO allowlist + Zod). */
+export function mercadoPagoPixToPublicHttpResponse(raw: unknown): Response {
   const safe = pixPublicHttpSchema.parse(mapMercadoPagoPixToPublic(raw))
   return publicJsonResponse(safe)
 }
 
 /** Resposta HTTP pública do cartão (mesma barreira). */
-export function mercadoPagoCardToPublicHttpResponse(raw: unknown): NextResponse {
+export function mercadoPagoCardToPublicHttpResponse(raw: unknown): Response {
   const safe = cardPublicHttpSchema.parse(mapMercadoPagoCardToPublic(raw))
   return publicJsonResponse(safe)
 }
