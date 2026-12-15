@@ -1,0 +1,66 @@
+﻿name: DB - Migrate Hotels (Website Content to Enterprises)
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Executar em modo simulacao (--dry-run)'
+        required: true
+        type: boolean
+        default: true
+      limit:
+        description: 'Limite de registros a processar (0 para todos)'
+        required: false
+        type: string
+        default: '0'
+
+jobs:
+  migrate-hotels:
+    name: Run Hotels Migration on Staging
+    runs-on: ubuntu-latest
+    environment: staging
+    timeout-minutes: 20
+
+    steps:
+      - name: Execute Migration Script via SSH on Staging
+        uses: appleboy/ssh-action@v1.2.5
+        with:
+          host: ${{ secrets.STAGING_HOST }}
+          username: ${{ secrets.STAGING_USER }}
+          key: ${{ secrets.STAGING_SSH_KEY }}
+          port: ${{ secrets.STAGING_PORT || 22 }}
+          command_timeout: 15m
+          script: |
+            set -eo pipefail
+            echo "=== Iniciando Migracao de Hoteis no Host A ==="
+            
+            DRY_RUN="${{ inputs.dry_run }}"
+            LIMIT="${{ inputs.limit }}"
+            
+            CMD_ARGS=""
+            if [ "$DRY_RUN" = "true" ]; then
+              CMD_ARGS="--dry-run"
+            fi
+            
+            if [ -n "$LIMIT" ] && [ "$LIMIT" != "0" ]; then
+              CMD_ARGS="$CMD_ARGS --limit=$LIMIT"
+            fi
+            
+            echo "Modo: Dry-Run=$DRY_RUN | Limite=$LIMIT | Flags=$CMD_ARGS"
+            
+            if docker ps --format '{{.Names}}' | grep -q "backend"; then
+              CONTAINER_ID=$(docker ps --filter "name=backend" -q | head -n 1)
+              echo "Executando via container ativo: $CONTAINER_ID"
+              docker exec "$CONTAINER_ID" npm run migrate:hotels-website-content -- $CMD_ARGS
+            else
+              echo "Container backend nao encontrado; executando em workspace local se disponivel"
+              if [ -d "$HOME/rsv360" ]; then
+                cd "$HOME/rsv360"
+                npm run migrate:hotels-website-content -- $CMD_ARGS
+              fi
+            fi
+            
+            echo "=== Validacao do Banco de Dados ==="
+            docker exec rsv360-postgres psql -U rsv360 -d rsv360_db -c "SELECT count(*) AS total_empreendimentos, count(DISTINCT slug) AS slugs_unicos FROM empreendimentos WHERE cidade ILIKE '%Caldas%';" || true
+            
+            echo "=== Concluido com Sucesso ==="

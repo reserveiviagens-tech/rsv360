@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { useAnimations } from '../../hooks/useAnimations';
+import { useAnimations, CUBIC_BEZIER_EASING } from '../../hooks/useAnimations';
 import { Loader2, Zap } from 'lucide-react';
 
 interface AnimatedLoaderProps {
@@ -84,7 +84,7 @@ export default function AnimatedLoader({
             duration: 1,
             repeat: Infinity,
             delay: index * 0.2,
-            ease: 'easeInOut'
+            ease: CUBIC_BEZIER_EASING.easeInOut
           }}
           className={`${sizeClasses[size]} ${colorClasses[color]} rounded-full bg-current`}
         />
@@ -104,7 +104,7 @@ export default function AnimatedLoader({
             duration: 1,
             repeat: Infinity,
             delay: index * 0.1,
-            ease: 'easeInOut'
+            ease: CUBIC_BEZIER_EASING.easeInOut
           }}
           className={`w-1 ${colorClasses[color]} bg-current rounded-full`}
           style={{ height: '20px' }}
@@ -122,7 +122,7 @@ export default function AnimatedLoader({
       transition={{
         duration: 2,
         repeat: Infinity,
-        ease: 'easeInOut'
+        ease: CUBIC_BEZIER_EASING.easeInOut
       }}
       className={`${sizeClasses[size]} ${colorClasses[color]}`}
     >

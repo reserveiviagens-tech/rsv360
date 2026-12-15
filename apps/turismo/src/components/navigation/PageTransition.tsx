@@ -13,7 +13,7 @@ const PageTransitionLoading = () => (
       <div className="text-center">
         <motion.div
           animate={{ rotate: 360 }}
-          transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
+          transition={{ duration: 1, repeat: Infinity, ease: [0, 0, 1, 1] }}
           className="mx-auto mb-4"
         >
           <Loader2 className="w-8 h-8 text-primary-600" />
@@ -227,7 +227,7 @@ export const AutoPageTransition: React.FC<PageTransitionProps & {
           <div className="text-center">
             <motion.div
               animate={{ rotate: 360 }}
-              transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
+              transition={{ duration: 1, repeat: Infinity, ease: [0, 0, 1, 1] }}
               className="mx-auto mb-4"
             >
               <Loader2 className="w-8 h-8 text-primary-600" />

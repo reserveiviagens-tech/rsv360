@@ -55,7 +55,7 @@ export function IngressosCheckoutClient() {
   const lines = Object.values(draft.cart.lines)
 
   return (
-    <motionShell>
+    <MotionShell>
       <main
         className={`mx-auto w-full ${rsvLayout.containerMaxClass} ${rsvLayout.containerPaddingClasses} py-10`}
         data-testid="ingressos-checkout-page"
@@ -108,11 +108,11 @@ export function IngressosCheckoutClient() {
           </Link>
         </div>
       </main>
-    </motionShell>
+    </MotionShell>
   )
 }
 
-function motionShell({ children }: { children: ReactNode }) {
+function MotionShell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen" style={{ backgroundColor: rsvColors.canvas }}>
       {children}

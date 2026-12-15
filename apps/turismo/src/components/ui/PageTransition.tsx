@@ -40,12 +40,12 @@ export default function PageTransition({
           animate: { 
             x: 0, 
             y: 0,
-            transition: { duration: 0.3, easing: 'easeOut' }
+            transition: { duration: 0.3, ease: [0, 0, 0.58, 1] }
           },
           exit: { 
             x: direction === 'left' ? '100%' : direction === 'right' ? '-100%' : 0,
             y: direction === 'up' ? '100%' : direction === 'down' ? '-100%' : 0,
-            transition: { duration: 0.3, easing: 'easeIn' }
+            transition: { duration: 0.3, ease: [0.42, 0, 1, 1] }
           }
         };
       case 'scale':

@@ -18,6 +18,11 @@ import { processPaymentWebhook } from '@/lib/mercadopago-enhanced';
 
 const TEST_SECRET = 'pr02c-mp-webhook-test-secret';
 
+/** Fixture estática (sem taint de fetch) para testes CodeQL. */
+const MP_LOOKUP_UNAVAILABLE_EVENT = JSON.parse(
+  '{"id":"evt-4","data":{"id":"pay-4","status":"approved"}}',
+) as { id: string; data: { id: string; status: string } };
+
 function sign(dataId: string, requestId: string, ts: number, secret = TEST_SECRET) {
   const id = normalizeMpDataId(dataId)!;
   const manifest = buildMpWebhookManifest({ dataId: id, requestId, ts: String(ts) });
@@ -194,9 +199,7 @@ describe('PR-02c — processPaymentWebhook lookup always', () => {
       throw new Error('timeout');
     });
     await expect(
-      processPaymentWebhook(
-        { id: 'evt-4', data: { id: 'pay-4', status: 'approved' } },
-        {
+      processPaymentWebhook(MP_LOOKUP_UNAVAILABLE_EVENT, {
           queryDatabase: jest.fn(async () => []) as never,
           getPaymentStatus: getPaymentStatus as never,
           updateBookingStatus: jest.fn(async () => ({ success: true as const, booking: {} })) as never,

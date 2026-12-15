@@ -12,6 +12,7 @@ import {
   mapMpPaymentStatus,
   sanitizeMpApiStatusLabel,
 } from './mp-payment-lookup';
+import { safeIdForLog, safeLogMessage } from './safe-log';
 
 export type GetPaymentStatusFn = (paymentId: string) => Promise<{ status?: string; [k: string]: unknown }>;
 
@@ -90,9 +91,15 @@ export async function processPixPayment(
       expires_at: paymentResult.date_of_expiration,
       status: paymentResult.status,
     };
-  } catch (error: any) {
-    console.error('Erro ao processar pagamento PIX:', error);
-    throw new Error(`Erro ao processar pagamento PIX: ${error.message}`);
+  } catch (error: unknown) {
+    console.error(
+      JSON.stringify({
+        level: 'error',
+        event: 'pix_payment_failed',
+        detail: safeLogMessage(error),
+      }),
+    );
+    throw new Error('Erro ao processar pagamento PIX');
   }
 }
 
@@ -201,9 +208,15 @@ export async function processCardPayment(
       payment_status: paymentStatus,
       installments: paymentResult.installments,
     };
-  } catch (error: any) {
-    console.error('Erro ao processar pagamento com cartão:', error);
-    throw new Error(`Erro ao processar pagamento com cartão: ${error.message}`);
+  } catch (error: unknown) {
+    console.error(
+      JSON.stringify({
+        level: 'error',
+        event: 'card_payment_failed',
+        detail: safeLogMessage(error),
+      }),
+    );
+    throw new Error('Erro ao processar pagamento com cartão');
   }
 }
 
@@ -278,8 +291,14 @@ export async function processWebhookEvent(
       }
       return { processed: false, reason: 'Claim held by concurrent delivery' };
     }
-  } catch (error) {
-    console.error('Erro ao logar webhook:', error);
+  } catch (error: unknown) {
+    console.error(
+      JSON.stringify({
+        level: 'error',
+        event: 'webhook_log_failed',
+        detail: safeLogMessage(error),
+      }),
+    );
   }
 
   if (eventType === 'payment') {
@@ -314,18 +333,18 @@ export async function processPaymentWebhook(
   let paymentDetails: { status?: string; [k: string]: unknown };
   try {
     paymentDetails = await deps.getPaymentStatus(paymentId.toString());
-  } catch (error) {
-    const message = error instanceof Error ? error.message : 'mp_api_error';
+  } catch (error: unknown) {
+    const message = safeLogMessage(error);
     console.error(
       JSON.stringify({
         level: 'error',
         event: 'mp_payment_lookup_failed',
         surface: 'site-publico',
-        paymentId: String(paymentId),
+        paymentId: safeIdForLog(paymentId),
         message,
       }),
     );
-    throw new MpApiUnavailableError(message);
+    throw new MpApiUnavailableError('mp_api_error');
   }
 
   const paymentStatus = paymentDetails?.status;
@@ -346,7 +365,13 @@ export async function processPaymentWebhook(
   );
 
   if (payments.length === 0) {
-    console.log(`Pagamento ${paymentId} não encontrado no banco`);
+    console.log(
+      JSON.stringify({
+        level: 'info',
+        event: 'mp_payment_not_in_db',
+        paymentId: safeIdForLog(paymentId),
+      }),
+    );
     return { processed: false, reason: 'Payment not found' };
   }
 
@@ -366,12 +391,23 @@ export async function processPaymentWebhook(
       [
         newPaymentStatus,
         newPaymentStatus === 'paid' ? new Date() : payment.paid_at,
-        JSON.stringify(paymentDetails || eventData),
+        JSON.stringify({
+          status: sanitizeMpApiStatusLabel(paymentStatus),
+          source: 'mp_api_lookup',
+        }),
         payment.id,
       ]
     );
 
-    console.log(`✅ Pagamento ${paymentId} atualizado: ${payment.payment_status} → ${newPaymentStatus}`);
+    console.log(
+      JSON.stringify({
+        level: 'info',
+        event: 'mp_payment_status_updated',
+        paymentId: safeIdForLog(paymentId),
+        from: sanitizeMpApiStatusLabel(String(payment.payment_status ?? '')),
+        to: sanitizeMpApiStatusLabel(newPaymentStatus),
+      }),
+    );
 
     await deps.logStatusChange(
       payment.booking_id,

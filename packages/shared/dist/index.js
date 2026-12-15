@@ -57,3 +57,9 @@ __exportStar(require("./cotacao/montar-roteiro-dia.js"), exports);
 __exportStar(require("./cotacao/roteiro-slots.js"), exports);
 __exportStar(require("./cotacao/roteiro-narrativa.js"), exports);
 __exportStar(require("./cotacao/roteiro-inteligente.mapper.js"), exports);
+// Carteira — importação CSV (Fatia 2)
+__exportStar(require("./carteira/csv-importer.service.js"), exports);
+// Propostas Rio Quente / Aviva (Fatia 3)
+__exportStar(require("./propostas/proposta-rio-quente.service.js"), exports);
+// Canonical API Envelope (Issue #33)
+__exportStar(require("./api/envelope.js"), exports);

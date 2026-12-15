@@ -1,6 +1,13 @@
 'use client';
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import {
+  parseAuctionFromApi,
+  parseAuctionMapCoords,
+  parseBidFromApi,
+  type ParsedAuction,
+  type ParsedBid,
+} from '@/lib/schemas/auction-fetch-schemas';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3002';
 
@@ -13,45 +20,8 @@ function getAuthHeaders(): HeadersInit {
   return headers;
 }
 
-export interface Auction {
-  id: number;
-  enterprise_id: number;
-  property_id?: number;
-  accommodation_id?: number;
-  title: string;
-  description?: string;
-  start_price: number;
-  current_price: number;
-  min_increment: number;
-  reserve_price?: number;
-  start_date: string;
-  end_date: string;
-  status: 'scheduled' | 'active' | 'finished' | 'cancelled';
-  winner_id?: number;
-  winner_bid_id?: number;
-  created_at: string;
-  updated_at: string;
-  enterprise_name?: string;
-  property_name?: string;
-  accommodation_name?: string;
-  total_bids?: number;
-  highest_bid?: number;
-  // Coordenadas geográficas (do enterprise ou property relacionado)
-  latitude?: number;
-  longitude?: number;
-}
-
-export interface Bid {
-  id: number;
-  auction_id: number;
-  customer_id: number;
-  amount: number;
-  status: 'pending' | 'accepted' | 'rejected' | 'outbid';
-  created_at: string;
-  updated_at: string;
-  customer_name?: string;
-  customer_email?: string;
-}
+export type Auction = ParsedAuction;
+export type Bid = ParsedBid;
 
 export type AuctionFilters = {
   status?: string;
@@ -59,16 +29,26 @@ export type AuctionFilters = {
   property_id?: number;
   accommodation_id?: number;
   search?: string;
-  checkIn?: string; // ISO date string
-  checkOut?: string; // ISO date string
+  checkIn?: string;
+  checkOut?: string;
   minPrice?: number;
   maxPrice?: number;
 };
 
+function safeApiErrorMessage(raw: unknown, fallback: string): string {
+  if (raw && typeof raw === 'object' && 'message' in raw) {
+    const m = (raw as { message?: unknown }).message;
+    if (typeof m === 'string') {
+      return m.replace(/[\r\n\u2028\u2029]/g, ' ').slice(0, 200);
+    }
+  }
+  return fallback;
+}
+
 export function useAuctionsQuery(filters?: AuctionFilters) {
   return useQuery({
     queryKey: ['auctions', filters],
-    queryFn: async () => {
+    queryFn: async (): Promise<Auction[]> => {
       const params = new URLSearchParams();
       if (filters?.status) params.set('status', filters.status);
       if (filters?.enterprise_id) params.set('enterprise_id', filters.enterprise_id.toString());
@@ -80,12 +60,12 @@ export function useAuctionsQuery(filters?: AuctionFilters) {
       if (filters?.minPrice != null && !Number.isNaN(filters.minPrice)) params.set('minPrice', filters.minPrice.toString());
       if (filters?.maxPrice != null && !Number.isNaN(filters.maxPrice)) params.set('maxPrice', filters.maxPrice.toString());
       const url = `${API_BASE_URL}/api/v1/auctions/active${params.toString() ? `?${params.toString()}` : ''}`;
-      
+
       let res: Response;
       try {
-        res = await fetch(url, { 
+        res = await fetch(url, {
           headers: getAuthHeaders(),
-          signal: AbortSignal.timeout(10000), // Timeout de 10 segundos
+          signal: AbortSignal.timeout(10000),
         });
       } catch (fetchError) {
         if (fetchError instanceof Error && fetchError.name === 'AbortError') {
@@ -96,51 +76,46 @@ export function useAuctionsQuery(filters?: AuctionFilters) {
         }
         throw new Error(`Erro ao buscar leilões: ${fetchError instanceof Error ? fetchError.message : 'Erro desconhecido'}`);
       }
-      
+
       if (!res.ok) {
         const errorText = await res.text().catch(() => '');
         throw new Error(`Erro ao buscar leilões (${res.status}): ${errorText || res.statusText}`);
       }
-      
+
       const data = await res.json();
-      const auctionsList = Array.isArray(data) ? data : (Array.isArray(data.data) ? data.data : []);
-      
-      // Buscar coordenadas do mapa para enriquecer os dados
+      const rawList = Array.isArray(data) ? data : (Array.isArray(data.data) ? data.data : []);
+      const auctionsList = rawList.map((item: unknown) => parseAuctionFromApi(item));
+
       try {
         const mapRes = await fetch(`${API_BASE_URL}/api/v1/auctions/map-data`, { headers: getAuthHeaders() });
         if (mapRes.ok) {
           const mapData = await mapRes.json();
-          const mapDataMap = new Map<number, { lat?: number; lng?: number }>(
-            mapData.map((item: { id: number; lat?: number; lng?: number }) => [item.id, item])
-          );
-          
-          // Enriquecer auctions com coordenadas
-          return auctionsList.map((auction: any) => {
+          const mapDataMap = parseAuctionMapCoords(mapData);
+
+          return auctionsList.map((auction) => {
             const mapItem = mapDataMap.get(auction.id);
-            return {
+            return parseAuctionFromApi({
               ...auction,
-              latitude: mapItem?.lat || auction.latitude || undefined,
-              longitude: mapItem?.lng || auction.longitude || undefined,
-            } as Auction;
+              latitude:
+                mapItem?.lat != null && !isNaN(mapItem.lat) ? mapItem.lat : auction.latitude,
+              longitude:
+                mapItem?.lng != null && !isNaN(mapItem.lng) ? mapItem.lng : auction.longitude,
+            });
           });
         }
       } catch (mapError) {
-        // Se falhar ao buscar map-data, continuar sem coordenadas
-        console.warn('Failed to fetch map data for auctions:', mapError);
+        console.warn('Failed to fetch map data for auctions');
       }
-      
-      return auctionsList as Auction[];
+
+      return auctionsList;
     },
     staleTime: 2 * 60 * 1000,
     refetchOnWindowFocus: false,
     refetchInterval: false,
-    enabled: typeof window !== 'undefined', // Evita hydration mismatch: query só roda no cliente
+    enabled: typeof window !== 'undefined',
   });
 }
 
-/**
- * Hook para buscar leilões ativos (React Query)
- */
 export function useAuctions(filters?: AuctionFilters) {
   const { data: auctions = [], isLoading: loading, error } = useAuctionsQuery(filters);
 
@@ -151,55 +126,63 @@ export function useAuctions(filters?: AuctionFilters) {
   };
 }
 
-/**
- * Hook para buscar um leilão específico (React Query)
- */
 export function useAuction(id: string | number) {
-  const { data: auction = null, isLoading: loading, error } = useQuery({
-    queryKey: ['auction', id],
-    queryFn: async () => {
-      const res = await fetch(`${API_BASE_URL}/api/v1/auctions/${id}`, { headers: getAuthHeaders() });
+  const numericId = Number(id) || 0;
+  const { data: auction = null, isLoading: loading, error, refetch } = useQuery({
+    queryKey: ['auction', numericId],
+    queryFn: async (): Promise<Auction | null> => {
+      const res = await fetch(`${API_BASE_URL}/api/v1/auctions/${numericId}`, { headers: getAuthHeaders() });
       if (res.status === 404) return null;
       if (!res.ok) throw new Error('Failed to fetch auction');
-      return res.json() as Promise<Auction>;
+      const data = await res.json();
+      const raw = data?.data ?? data;
+      return parseAuctionFromApi(raw);
     },
-    enabled: !!id,
-    staleTime: 60 * 1000,
+    enabled: numericId > 0,
+    staleTime: 3 * 1000,
+    refetchInterval: (query) => {
+      const current = query.state.data;
+      if (current && current.status === 'active') {
+        return 3000;
+      }
+      return false;
+    },
+    refetchIntervalInBackground: true,
   });
 
   return {
     auction,
     loading,
     error: error ? (error instanceof Error ? error.message : 'Unknown error') : null,
+    refetch,
   };
 }
 
-/**
- * Hook para buscar lances de um leilão (React Query)
- */
 export function useBids(auctionId: string | number) {
-  const { data: bids = [], isLoading: loading, error } = useQuery({
-    queryKey: ['bids', auctionId],
-    queryFn: async () => {
-      const res = await fetch(`${API_BASE_URL}/api/v1/auctions/${auctionId}/bids`, { headers: getAuthHeaders() });
+  const numericId = Number(auctionId) || 0;
+  const { data: bids = [], isLoading: loading, error, refetch } = useQuery({
+    queryKey: ['bids', numericId],
+    queryFn: async (): Promise<Bid[]> => {
+      const res = await fetch(`${API_BASE_URL}/api/v1/auctions/${numericId}/bids`, { headers: getAuthHeaders() });
       if (!res.ok) throw new Error('Failed to fetch bids');
       const data = await res.json();
-      return (Array.isArray(data.data) ? data.data : []) as Bid[];
+      const list = Array.isArray(data.data) ? data.data : (Array.isArray(data) ? data : []);
+      return list.map((item: unknown) => parseBidFromApi(item));
     },
-    enabled: !!auctionId,
-    staleTime: 30 * 1000,
+    enabled: numericId > 0,
+    staleTime: 3 * 1000,
+    refetchInterval: 3000,
+    refetchIntervalInBackground: true,
   });
 
   return {
     bids,
     loading,
     error: error ? (error instanceof Error ? error.message : 'Unknown error') : null,
+    refetch,
   };
 }
 
-/**
- * Hook para fazer lance (React Query mutation + invalidação)
- */
 export function useBidMutation() {
   const queryClient = useQueryClient();
   const mutation = useMutation({
@@ -208,29 +191,38 @@ export function useBidMutation() {
       amount,
       token,
     }: { auctionId: string | number; amount: number; token?: string }) => {
+      const numericAuctionId = Number(auctionId) || 0;
+      const numericAmount = Number(amount) || 0;
       const headers: HeadersInit = { 'Content-Type': 'application/json' };
-      const t = token ?? (typeof window !== 'undefined' && (localStorage.getItem('access_token') || localStorage.getItem('token')));
+      const t = token ? String(token) : (typeof window !== 'undefined' ? (localStorage.getItem('access_token') || localStorage.getItem('token')) : null);
       if (t) headers['Authorization'] = `Bearer ${t}`;
-      const res = await fetch(`${API_BASE_URL}/api/v1/auctions/${auctionId}/bids`, {
+      const res = await fetch(`${API_BASE_URL}/api/v1/auctions/${numericAuctionId}/bids`, {
         method: 'POST',
         headers,
-        body: JSON.stringify({ amount }),
+        body: JSON.stringify({ amount: numericAmount }),
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({ message: 'Failed to place bid' }));
-        throw new Error(err.message || 'Failed to place bid');
+        throw new Error(safeApiErrorMessage(err, 'Failed to place bid'));
       }
-      return res.json();
+      const body = await res.json();
+      const raw = body?.data ?? body;
+      return parseBidFromApi(raw);
     },
     onSuccess: (_, { auctionId }) => {
-      queryClient.invalidateQueries({ queryKey: ['auction', auctionId] });
-      queryClient.invalidateQueries({ queryKey: ['bids', auctionId] });
+      const numericId = Number(auctionId) || 0;
+      queryClient.invalidateQueries({ queryKey: ['auction', numericId] });
+      queryClient.invalidateQueries({ queryKey: ['bids', numericId] });
       queryClient.invalidateQueries({ queryKey: ['auctions'] });
     },
   });
 
   const placeBid = async (auctionId: string | number, amount: number, token?: string) => {
-    return mutation.mutateAsync({ auctionId, amount, token });
+    return mutation.mutateAsync({
+      auctionId: Number(auctionId) || 0,
+      amount: Number(amount) || 0,
+      token: token ? String(token) : undefined,
+    });
   };
 
   return {

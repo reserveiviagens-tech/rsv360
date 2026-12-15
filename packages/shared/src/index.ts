@@ -57,3 +57,6 @@ export * from './carteira/csv-importer.service.js';
 
 // Propostas Rio Quente / Aviva (Fatia 3)
 export * from './propostas/proposta-rio-quente.service.js';
+
+// Canonical API Envelope (Issue #33)
+export * from './api/envelope.js';

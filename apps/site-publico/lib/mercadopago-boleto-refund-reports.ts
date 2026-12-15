@@ -6,6 +6,7 @@
 import { mercadoPagoService } from './mercadopago';
 import { queryDatabase } from './db';
 import { updateBookingStatus, logStatusChange } from './booking-status-service';
+import { safeLogMessage, safeRefundReasonForLog } from './safe-log';
 
 /**
  * ✅ ITEM 9: PROCESSAMENTO BOLETO COMPLETO
@@ -91,9 +92,15 @@ export async function processBoletoPayment(
       expires_at: expiresAt,
       status: paymentResult.status,
     };
-  } catch (error: any) {
-    console.error('Erro ao processar pagamento Boleto:', error);
-    throw new Error(`Erro ao processar pagamento Boleto: ${error.message}`);
+  } catch (error: unknown) {
+    console.error(
+      JSON.stringify({
+        level: 'error',
+        event: 'boleto_payment_failed',
+        detail: safeLogMessage(error),
+      }),
+    );
+    throw new Error('Erro ao processar pagamento Boleto');
   }
 }
 
@@ -235,7 +242,7 @@ export async function processRefund(
         'cancelled',
         refundedBy,
         refundedByEmail || bookingData.customer_email,
-        `Reembolso processado: ${reason || 'Solicitado pelo cliente'}`
+        `Reembolso processado: ${safeRefundReasonForLog(reason ?? 'Solicitado pelo cliente')}`
       );
 
       if (statusResult.success) {
@@ -256,7 +263,7 @@ export async function processRefund(
           'cancelled' as any,
           refundedBy,
           refundedByEmail || bookingData.customer_email,
-          `Reembolso: ${reason || 'Solicitado'}`
+          `Reembolso: ${safeRefundReasonForLog(reason ?? 'Solicitado')}`
         );
       }
     }
@@ -266,11 +273,17 @@ export async function processRefund(
       refund_id: refundResult.id,
       amount: refundResult.amount || amount || parseFloat(payment.amount),
     };
-  } catch (error: any) {
-    console.error('Erro ao processar reembolso:', error);
+  } catch (error: unknown) {
+    console.error(
+      JSON.stringify({
+        level: 'error',
+        event: 'refund_failed',
+        detail: safeLogMessage(error),
+      }),
+    );
     return {
       success: false,
-      error: error.message || 'Erro ao processar reembolso',
+      error: 'Erro ao processar reembolso',
     };
   }
 }

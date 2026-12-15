@@ -11,26 +11,29 @@ interface AuctionLiveUpdatesProps {
 }
 
 export function AuctionLiveUpdates({ auctionId, onBidUpdate, onAuctionUpdate }: AuctionLiveUpdatesProps) {
-  const [connected, setConnected] = useState(false);
+  const [connected, setConnected] = useState(true);
 
   useEffect(() => {
-    // Polling fallback: verificar atualizações a cada 5 segundos
-    // TODO: Instalar socket.io-client para WebSocket em tempo real
-    // npm install socket.io-client
+    // Polling contínuo a cada 3 segundos sincronizado com o backend
     const pollInterval = setInterval(async () => {
       try {
         const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3002';
         const response = await fetch(`${API_BASE_URL}/api/v1/auctions/${auctionId}`);
         if (response.ok) {
-          const data = await response.json();
+          const resJson = await response.json();
+          const data = resJson?.data || resJson;
+          setConnected(true);
           if (onAuctionUpdate) {
             onAuctionUpdate(data);
           }
+          if (onBidUpdate && data?.highest_bid) {
+            onBidUpdate({ amount: data.highest_bid });
+          }
         }
       } catch (err) {
-        // Ignorar erros de polling
+        setConnected(false);
       }
-    }, 5000);
+    }, 3000);
 
     return () => clearInterval(pollInterval);
   }, [auctionId, onBidUpdate, onAuctionUpdate]);

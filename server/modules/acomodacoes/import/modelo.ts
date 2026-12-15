@@ -1,4 +1,4 @@
-import * as XLSX from 'xlsx';
+import ExcelJS from 'exceljs';
 
 export const COLUNAS_MODELO = [
   'codigo_externo',
@@ -30,13 +30,17 @@ const LINHA_EXEMPLO: Record<string, string | number> = {
   amenidades: 'ar_condicionado;wifi',
 };
 
-export function gerarModeloXlsxBuffer(): Buffer {
-  const exemplo = { ...LINHA_EXEMPLO };
-
-  const sheet = XLSX.utils.json_to_sheet([exemplo], { header: [...COLUNAS_MODELO] });
-  const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, sheet, 'acomodacoes');
-  return XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' }) as Buffer;
+export async function gerarModeloXlsxAsyncBuffer(): Promise<Buffer> {
+  const workbook = new ExcelJS.Workbook();
+  const worksheet = workbook.addWorksheet('acomodacoes');
+  worksheet.columns = COLUNAS_MODELO.map((col) => ({ header: col, key: col }));
+  worksheet.addRow({ ...LINHA_EXEMPLO });
+  const arrayBuffer = await workbook.xlsx.writeBuffer();
+  return Buffer.from(arrayBuffer);
 }
 
-module.exports = { COLUNAS_MODELO, gerarModeloXlsxBuffer };
+export function gerarModeloXlsxBuffer(): Promise<Buffer> | Buffer {
+  return gerarModeloXlsxAsyncBuffer();
+}
+
+module.exports = { COLUNAS_MODELO, gerarModeloXlsxBuffer, gerarModeloXlsxAsyncBuffer };

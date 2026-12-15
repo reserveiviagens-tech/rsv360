@@ -68,20 +68,56 @@ export default function AffiliatesPage() {
   const loadData = useCallback(async () => {
     setLoading(true)
     try {
-      // TODO: Buscar ID do afiliado logado (por enquanto usar ID 1 como exemplo)
-      const affiliateId = 1
+      // 1. Tenta carregar perfil do afiliado autenticado via /me com fallback para /1
+      let currentAffiliate: Affiliate | null = null
+      let affiliateId: number | null = null
 
-      const [affiliateRes, referralsRes, commissionsRes, payoutsRes] = await Promise.all([
-        api.get<Affiliate>(`/api/v1/affiliates/${affiliateId}`),
-        api.get<Referral[]>(`/api/v1/affiliates/${affiliateId}/referrals`).catch(() => []),
-        api.get<Commission[]>(`/api/v1/affiliates/${affiliateId}/commissions`),
-        api.get<Payout[]>(`/api/v1/affiliates/${affiliateId}/payouts`).catch(() => []),
-      ])
+      try {
+        const meRes = await api.get<Affiliate>('/api/v1/affiliates/me')
+        const meData = (meRes?.data ?? meRes) as unknown as Affiliate
+        if (meData && meData.id) {
+          currentAffiliate = meData
+          affiliateId = meData.id
+        }
+      } catch {
+        // Fallback para ID 1 caso /me não esteja logado
+        try {
+          const fallbackRes = await api.get<Affiliate>('/api/v1/affiliates/1')
+          const fallbackData = (fallbackRes?.data ?? fallbackRes) as unknown as Affiliate
+          if (fallbackData && fallbackData.id) {
+            currentAffiliate = fallbackData
+            affiliateId = fallbackData.id
+          }
+        } catch {
+          // Nenhum afiliado encontrado
+        }
+      }
 
-      setAffiliate(affiliateRes.data ?? null)
-      setReferrals(Array.isArray(referralsRes) ? referralsRes : [])
-      setCommissions(Array.isArray(commissionsRes) ? commissionsRes : [])
-      setPayouts(Array.isArray(payoutsRes) ? payoutsRes : [])
+      setAffiliate(currentAffiliate)
+
+      if (affiliateId) {
+        const extractList = <T,>(res: unknown): T[] => {
+          if (!res) return []
+          if (Array.isArray(res)) return res
+          const maybeEnvelope = res as { data?: unknown }
+          if (Array.isArray(maybeEnvelope?.data)) return maybeEnvelope.data as T[]
+          return []
+        }
+
+        const [referralsRes, commissionsRes, payoutsRes] = await Promise.all([
+          api.get<Referral[]>(`/api/v1/affiliates/${affiliateId}/referrals`).catch(() => null),
+          api.get<Commission[]>(`/api/v1/affiliates/${affiliateId}/commissions`).catch(() => null),
+          api.get<Payout[]>(`/api/v1/affiliates/${affiliateId}/payouts`).catch(() => null),
+        ])
+
+        setReferrals(extractList<Referral>(referralsRes))
+        setCommissions(extractList<Commission>(commissionsRes))
+        setPayouts(extractList<Payout>(payoutsRes))
+      } else {
+        setReferrals([])
+        setCommissions([])
+        setPayouts([])
+      }
     } catch (error) {
       console.error('Failed to load affiliate data:', error)
       toast.error('Erro ao carregar dados de afiliado.')

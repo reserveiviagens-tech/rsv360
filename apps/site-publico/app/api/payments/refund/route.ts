@@ -6,6 +6,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { processRefund, getRefundHistory } from '@/lib/mercadopago-boleto-refund-reports';
 import { jsonInternalError } from '@/lib/api-error';
+import {
+  refundHistoryJsonResponse,
+  refundJsonResponse,
+} from '@/lib/schemas/refund-api-schemas';
 
 export async function POST(request: NextRequest) {
   try {
@@ -31,21 +35,30 @@ export async function POST(request: NextRequest) {
 
     if (!result.success) {
       return NextResponse.json(
-        { success: false, error: result.error },
+        { success: false, error: 'refund_failed' },
         { status: 400 }
       );
     }
 
-    return NextResponse.json({
+    const refundId =
+      typeof result.refund_id === 'string' || typeof result.refund_id === 'number'
+        ? String(result.refund_id).slice(0, 64)
+        : '';
+    const refundedAmount =
+      typeof result.amount === 'number' && Number.isFinite(result.amount)
+        ? result.amount
+        : undefined;
+
+    return refundJsonResponse({
       success: true,
       message: 'Reembolso processado com sucesso',
       data: {
-        refund_id: result.refund_id,
-        amount: result.amount,
+        refund_id: refundId,
+        amount: refundedAmount,
       },
     });
-  } catch (error: any) {
-    console.error('Erro ao processar reembolso:', error);
+  } catch (error: unknown) {
+    console.error('Erro ao processar reembolso');
     return jsonInternalError(error);
   }
 }
@@ -54,19 +67,35 @@ export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
     const bookingId = searchParams.get('booking_id');
-    const limit = parseInt(searchParams.get('limit') || '50');
+    const rawLimit = parseInt(searchParams.get('limit') || '50', 10);
+    const limit =
+      Number.isFinite(rawLimit) && rawLimit > 0 && rawLimit <= 100 ? rawLimit : 50;
 
     const history = await getRefundHistory(
-      bookingId ? parseInt(bookingId) : undefined,
+      bookingId && /^\d+$/.test(bookingId) ? parseInt(bookingId, 10) : undefined,
       limit
     );
 
-    return NextResponse.json({
-      success: true,
-      data: history,
+    const rows = Array.isArray(history) ? history : [];
+    const data = rows.slice(0, limit).map((row) => {
+      const r = row && typeof row === 'object' ? (row as Record<string, unknown>) : {};
+      const id =
+        typeof r.id === 'string' || typeof r.id === 'number'
+          ? String(r.id).slice(0, 64)
+          : undefined;
+      const amount =
+        typeof r.amount === 'number' && Number.isFinite(r.amount) ? r.amount : undefined;
+      const status =
+        typeof r.status === 'string' ? r.status.slice(0, 48) : undefined;
+      return { id, amount, status };
     });
-  } catch (error: any) {
-    console.error('Erro ao buscar histórico de estornos:', error);
+
+    return refundHistoryJsonResponse({
+      success: true,
+      data,
+    });
+  } catch (error: unknown) {
+    console.error('Erro ao buscar histórico de estornos');
     return jsonInternalError(error);
   }
 }

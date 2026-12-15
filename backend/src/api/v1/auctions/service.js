@@ -156,10 +156,34 @@ async function listActiveAuctions(filters = {}) {
     conditions.push(`a.enterprise_id = $${idx++}`);
     params.push(filters.enterprise_id);
   }
+  if (filters.property_id) {
+    conditions.push(`a.property_id = $${idx++}`);
+    params.push(filters.property_id);
+  }
+  if (filters.accommodation_id) {
+    conditions.push(`a.accommodation_id = $${idx++}`);
+    params.push(filters.accommodation_id);
+  }
   if (filters.search) {
     conditions.push(`(a.title ILIKE $${idx} OR a.description ILIKE $${idx})`);
     params.push(`%${filters.search}%`);
     idx += 1;
+  }
+  if (filters.minPrice != null && !Number.isNaN(Number(filters.minPrice))) {
+    conditions.push(`a.current_price >= $${idx++}`);
+    params.push(Number(filters.minPrice));
+  }
+  if (filters.maxPrice != null && !Number.isNaN(Number(filters.maxPrice))) {
+    conditions.push(`a.current_price <= $${idx++}`);
+    params.push(Number(filters.maxPrice));
+  }
+  if (filters.checkIn) {
+    conditions.push(`a.end_date >= $${idx++}`);
+    params.push(filters.checkIn);
+  }
+  if (filters.checkOut) {
+    conditions.push(`a.start_date <= $${idx++}`);
+    params.push(filters.checkOut);
   }
 
   const rows = await queryDatabase(
@@ -297,12 +321,32 @@ async function placeBid(auctionId, user, amount) {
     return { error: 'server', status: 503, message: 'Não foi possível registrar o lance' };
   }
 
-  await queryDatabase(
-    `UPDATE auctions
-     SET current_price = $1, winner_id = $2, winner_bid_id = $3, updated_at = CURRENT_TIMESTAMP
-     WHERE id = $4`,
-    [bidAmount, customerId, bid.id, auctionId]
-  );
+  // Regra Anti-Sniping (Onda 7): Se lance feito nos ultimos 60s, prorroga o fim por +60s
+  let extendedEndDate = null;
+  const nowMs = Date.now();
+  const endMs = new Date(auction.end_date).getTime();
+  const antiSnipeThresholdMs = 60 * 1000;
+
+  if (endMs - nowMs <= antiSnipeThresholdMs && endMs > nowMs) {
+    extendedEndDate = new Date(nowMs + antiSnipeThresholdMs);
+  }
+
+  if (extendedEndDate) {
+    await queryDatabase(
+      `UPDATE auctions
+       SET current_price = $1, winner_id = $2, winner_bid_id = $3, end_date = $4, updated_at = CURRENT_TIMESTAMP
+       WHERE id = $5`,
+      [bidAmount, customerId, bid.id, extendedEndDate, auctionId]
+    );
+    auction.end_date = extendedEndDate;
+  } else {
+    await queryDatabase(
+      `UPDATE auctions
+       SET current_price = $1, winner_id = $2, winner_bid_id = $3, updated_at = CURRENT_TIMESTAMP
+       WHERE id = $4`,
+      [bidAmount, customerId, bid.id, auctionId]
+    );
+  }
 
   const rows = await queryDatabase(
     `SELECT b.*, c.name AS customer_name, c.email AS customer_email

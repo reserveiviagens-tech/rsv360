@@ -1,11 +1,18 @@
-import * as XLSX from 'xlsx';
-import { detectarFormato, parseExcel } from '../../../../server/modules/acomodacoes/import/parse';
+import ExcelJS from 'exceljs';
+import { detectarFormato, parseExcel, parseExcelAsync } from '../../../../server/modules/acomodacoes/import/parse';
 
-function criarXlsxBuffer(rows: Record<string, unknown>[]): Buffer {
-  const sheet = XLSX.utils.json_to_sheet(rows);
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, sheet, 'Sheet1');
-  return XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }) as Buffer;
+async function criarXlsxBuffer(rows: Record<string, unknown>[]): Promise<Buffer> {
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet('Sheet1');
+  if (rows.length > 0) {
+    const keys = Object.keys(rows[0]);
+    ws.columns = keys.map((k) => ({ header: k, key: k }));
+    for (const r of rows) {
+      ws.addRow(r);
+    }
+  }
+  const buf = await wb.xlsx.writeBuffer();
+  return Buffer.from(buf);
 }
 
 describe('parse-estruturado', () => {
@@ -15,8 +22,8 @@ describe('parse-estruturado', () => {
     expect(detectarFormato('doc.pdf')).toBe('pdf');
   });
 
-  it('parseExcel retorna linhas determinísticas do .xlsx', () => {
-    const buffer = criarXlsxBuffer([
+  it('parseExcelAsync retorna linhas determinísticas do .xlsx via ExcelJS', async () => {
+    const buffer = await criarXlsxBuffer([
       {
         codigo_externo: 'A1',
         empreendimento: 'hotel-demo-1',
@@ -30,14 +37,14 @@ describe('parse-estruturado', () => {
       },
     ]);
 
-    const rows = parseExcel(buffer, 'xlsx');
+    const rows = await parseExcelAsync(buffer, 'xlsx');
     expect(rows).toHaveLength(1);
     expect(rows[0].codigo_externo).toBe('A1');
     expect(rows[0].titulo).toBe('Suite');
     expect(Number(rows[0].capacidade_max)).toBe(4);
   });
 
-  it('parseExcel lê .csv via SheetJS', () => {
+  it('parseExcel lê .csv de forma resiliente', () => {
     const csv = [
       'codigo_externo,empreendimento,tipo,titulo,quartos,capacidade_max,config_sala,config_banheiro,preco_diaria',
       'B2,hotel-demo-2,casa,Casa 3Q,3,8,nenhum,so_suite,500',

@@ -1,10 +1,13 @@
 /**
  * API processar split em reserva/pagamento
  * POST: calcular split e criar pagamento com divisão
+ * Issue #33 — Padronizado com envelope canônico { data, error, meta }
  */
 
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import { advancedAuthMiddleware } from '@/lib/advanced-auth';
+import { jsonInternalErrorEnvelope } from '@/lib/api-error';
+import { apiSuccess, apiError } from '@/lib/api-envelope';
 import {
   calculateSplit,
   recordSplitTransaction,
@@ -14,16 +17,12 @@ import {
   createCardPaymentWithSplit,
 } from '@/lib/marketplace-split/mercadopago-split-adapter';
 import type { ServiceType } from '@/lib/marketplace-split/types';
-import { jsonInternalError } from '@/lib/api-error';
 
 export async function POST(request: NextRequest) {
   try {
     const { user, error } = await advancedAuthMiddleware(request);
     if (error || !user) {
-      return NextResponse.json(
-        { success: false, error: error || 'Não autenticado' },
-        { status: 401 }
-      );
+      return apiError(error || 'Não autenticado', 401);
     }
 
     const body = await request.json();
@@ -41,17 +40,11 @@ export async function POST(request: NextRequest) {
     } = body;
 
     if (!total_amount || total_amount <= 0) {
-      return NextResponse.json(
-        { success: false, error: 'total_amount é obrigatório e deve ser positivo' },
-        { status: 400 }
-      );
+      return apiError('total_amount é obrigatório e deve ser positivo', 400);
     }
 
     if (!payer?.email || !payer?.first_name) {
-      return NextResponse.json(
-        { success: false, error: 'payer com email e first_name é obrigatório' },
-        { status: 400 }
-      );
+      return apiError('payer com email e first_name é obrigatório', 400);
     }
 
     const split = await calculateSplit({
@@ -79,10 +72,7 @@ export async function POST(request: NextRequest) {
       });
     } else if (payment_method === 'credit_card' || payment_method === 'debit_card') {
       if (!token) {
-        return NextResponse.json(
-          { success: false, error: 'token do cartão é obrigatório' },
-          { status: 400 }
-        );
+        return apiError('token do cartão é obrigatório', 400);
       }
       paymentResult = await createCardPaymentWithSplit({
         amount: total_amount,
@@ -100,10 +90,7 @@ export async function POST(request: NextRequest) {
         split,
       });
     } else {
-      return NextResponse.json(
-        { success: false, error: 'payment_method deve ser pix, credit_card ou debit_card' },
-        { status: 400 }
-      );
+      return apiError('payment_method deve ser pix, credit_card ou debit_card', 400);
     }
 
     const receiverAmount = split.total_partner_amount;
@@ -121,20 +108,17 @@ export async function POST(request: NextRequest) {
       status: paymentResult.status === 'approved' ? 'completed' : 'pending',
     });
 
-    return NextResponse.json({
-      success: true,
-      data: {
-        payment: paymentResult,
-        split: {
-          platform_amount: split.platform_amount,
-          platform_pct: split.platform_pct,
-          partner_amount: receiverAmount,
-          allocations: split.allocations,
-        },
+    return apiSuccess({
+      payment: paymentResult,
+      split: {
+        platform_amount: split.platform_amount,
+        platform_pct: split.platform_pct,
+        partner_amount: receiverAmount,
+        allocations: split.allocations,
       },
     });
   } catch (err: unknown) {
     console.error('[split-marketplace/process] POST error:', err);
-    return jsonInternalError(err);
+    return jsonInternalErrorEnvelope(err, 'split-marketplace/process');
   }
 }

@@ -21,14 +21,29 @@
       "reason": "Toolchain transitive (glob/minimatch); no direct prod dependency",
       "expires": "2026-12-31"
     },
+    "cross-spawn": {
+      "severity": "critical",
+      "reason": "Spawn transitive (eslint/jest/playwright/npm scripts); GHSA Windows batch edge — bump with toolchain security PR",
+      "expires": "2026-12-31"
+    },
     "browserslist": {
       "severity": "high",
       "reason": "Toolchain transitive; bump coordinated with Next/Autoprefixer matrix",
       "expires": "2026-12-31"
     },
     "dompurify": {
-      "severity": "critical",
+      "severity": "high",
       "reason": "Override pinned 3.4.17 (GHSA follow-ups); residual npm audit until jspdf chain catches up",
+      "expires": "2026-12-31"
+    },
+    "exceljs": {
+      "severity": "high",
+      "reason": "Required by server/site-publico Excel import (acomodacoes parse); unzipper transitive — track exceljs major bump",
+      "expires": "2026-12-31"
+    },
+    "unzipper": {
+      "severity": "high",
+      "reason": "Transitive via exceljs; no direct consumers — clears with exceljs security bump",
       "expires": "2026-12-31"
     },
     "engine.io": {
@@ -104,6 +119,16 @@
     "source-map-js": {
       "severity": "high",
       "reason": "Build tooling transitive; no direct runtime exposure",
+      "expires": "2026-12-31"
+    },
+    "socket.io-adapter": {
+      "severity": "high",
+      "reason": "Socket.IO server transitive (ws chain); bump with realtime stack upgrade",
+      "expires": "2026-12-31"
+    },
+    "socket.io-client": {
+      "severity": "high",
+      "reason": "Realtime client dep (site-publico/shared); bump with socket.io major alignment",
       "expires": "2026-12-31"
     },
     "ws": {

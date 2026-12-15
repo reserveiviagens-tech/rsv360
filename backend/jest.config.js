@@ -8,18 +8,23 @@ module.exports = {
   setupFiles: ['<rootDir>/src/test/env-defaults.ts'],
   setupFilesAfterEnv: ['<rootDir>/src/test/setup.ts'],
   globalTeardown: '<rootDir>/src/test/global-teardown.ts',
-  moduleFileExtensions: ['ts', 'js', 'json'],
+  moduleFileExtensions: ['ts', 'js', 'json', 'cjs', 'mjs'],
   moduleNameMapper: {
     '^@/(.*)$': '<rootDir>/../apps/site-publico/$1',
+    '^drizzle-orm$': '<rootDir>/../node_modules/drizzle-orm/index.js',
+    '^drizzle-orm/(.*)$': '<rootDir>/../node_modules/drizzle-orm/$1',
   },
   transform: {
-    '^.+\\.(ts|tsx)$': [
+    '^.+\\.(ts|tsx|js|mjs)$': [
       'ts-jest',
       {
         diagnostics: false,
       },
     ],
   },
+  transformIgnorePatterns: [
+    'node_modules/(?!(drizzle-orm)/)',
+  ],
   collectCoverageFrom: [
     'server/modules/payments/services/payment.service.ts',
     'server/modules/payments/services/customer.service.ts',

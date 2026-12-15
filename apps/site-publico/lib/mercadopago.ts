@@ -139,11 +139,20 @@ export class MercadoPagoService {
     console.log('[MercadoPago]', JSON.stringify(logData));
   }
 
+  private isDevelopmentMode(): boolean {
+    return (
+      !this.accessToken ||
+      this.accessToken.includes('EXAMPLE') ||
+      this.accessToken.includes('seu_token') ||
+      this.accessToken === 'test'
+    );
+  }
+
   // Gerar pagamento PIX
   async createPixPayment(data: PixPaymentData) {
     this.logPayment('createPixPayment', data);
 
-    if (!this.accessToken) {
+    if (this.isDevelopmentMode()) {
       console.warn('⚠️ Mercado Pago não configurado - usando modo de desenvolvimento');
       // Modo de desenvolvimento - retornar dados simulados
       return {
@@ -226,7 +235,7 @@ export class MercadoPagoService {
   async createCardPayment(data: CardPaymentData) {
     this.logPayment('createCardPayment', data);
 
-    if (!this.accessToken) {
+    if (this.isDevelopmentMode()) {
       console.warn('⚠️ Mercado Pago não configurado - usando modo de desenvolvimento');
       // Modo de desenvolvimento - retornar dados simulados
       return {

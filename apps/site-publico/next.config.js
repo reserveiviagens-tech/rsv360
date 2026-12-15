@@ -6,7 +6,7 @@ const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   transpilePackages: ['@rsv360/shared', '@rsv360/ui'],
-  serverExternalPackages: ['pg', 'ioredis', 'sharp', 'nodemailer'],
+  serverExternalPackages: ['@aws-sdk/client-s3', 'pg', 'ioredis', 'sharp', 'nodemailer'],
   typescript: {
     ignoreBuildErrors: true,
   },

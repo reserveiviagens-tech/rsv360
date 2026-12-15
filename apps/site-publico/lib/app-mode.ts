@@ -38,15 +38,17 @@ const LAB_ROUTE_PREFIXES = [
   '/proposta',
   '/cotacao',
   '/roteiro',
+  // Ingressos Onda 4 Shell Moderno & Leilões
+  '/ingressos',
+  '/leiloes',
+  '/marketplace',
   // Anúncio público por slug personalizado (anfitrião)
   '/h',
 ] as const;
 
 /** Theater / mock surfaces — hidden from APP_MODE=public (Aruanda C4). */
 const THEATER_ROUTE_PREFIXES = [
-  '/leiloes',
   '/insurance',
-  '/marketplace',
   '/ui-demo',
   '/admin/ui-demo',
   '/admin/pwa-demo',

@@ -15,15 +15,18 @@ import { ErrorBoundary } from '@/components/ui/error-boundary';
 function AuctionDetailsContent() {
   const params = useParams();
   const auctionId = params?.id as string;
-  const { auction, loading: auctionLoading, error: auctionError } = useAuction(auctionId);
-  const { bids, loading: bidsLoading, error: bidsError } = useBids(auctionId);
-  const [refreshKey, setRefreshKey] = useState(0);
+  const { auction, loading: auctionLoading, error: auctionError, refetch: refetchAuction } = useAuction(auctionId);
+  const { bids, loading: bidsLoading, error: bidsError, refetch: refetchBids } = useBids(auctionId);
+  const [lastBidAlert, setLastBidAlert] = useState<string | null>(null);
 
-  // Atualizar quando receber atualizações via WebSocket
-  const handleBidUpdate = () => {
-    setRefreshKey((prev) => prev + 1);
-    // Recarregar dados
-    window.location.reload();
+  // Atualizar de forma fluida sem recarregar toda a página
+  const handleBidUpdate = (data?: any) => {
+    if (refetchAuction) refetchAuction();
+    if (refetchBids) refetchBids();
+    if (data?.amount) {
+      setLastBidAlert(`Novo lance registrado: R$ ${Number(data.amount).toFixed(2)}`);
+      setTimeout(() => setLastBidAlert(null), 4000);
+    }
   };
 
   if (auctionLoading) {
@@ -75,6 +78,12 @@ function AuctionDetailsContent() {
           <h1 className="text-3xl font-bold text-gray-900">{auction.title}</h1>
           {auction.description && (
             <p className="text-gray-600 mt-2">{auction.description}</p>
+          )}
+          {lastBidAlert && (
+            <div className="mt-3 inline-flex items-center space-x-2 bg-emerald-50 border border-emerald-300 text-emerald-800 px-3 py-1.5 rounded-lg text-sm font-semibold animate-pulse">
+              <span>⚡</span>
+              <span>{lastBidAlert}</span>
+            </div>
           )}
         </div>
       </div>

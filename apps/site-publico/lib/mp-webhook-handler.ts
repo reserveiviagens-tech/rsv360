@@ -17,6 +17,7 @@ export type MpWebhookHandlerDeps = {
   queryDatabase: typeof defaultQueryDatabase;
   processWebhookEvent: typeof defaultProcessWebhookEvent;
   sendPaymentConfirmed: typeof defaultSendPaymentConfirmed;
+  onPropostaPaid?: (propostaId: number, paymentId: string) => Promise<void>;
 };
 
 const defaultDeps: MpWebhookHandlerDeps = {
@@ -107,30 +108,62 @@ export async function handleMercadoPagoWebhook(
 
       if (paymentId) {
         const payments = await queryDatabase(
-          'SELECT booking_id FROM payments WHERE gateway_transaction_id = $1',
+          'SELECT booking_id, metadata FROM payments WHERE gateway_transaction_id = $1',
           [paymentId.toString()],
         );
 
         if (payments.length > 0) {
-          const booking = await queryDatabase(
-            `SELECT booking_code, item_name, customer_name, customer_email, total, payment_method 
-             FROM bookings WHERE id = $1`,
-            [payments[0].booking_id],
-          );
+          const paymentRow = payments[0];
 
-          if (booking.length > 0) {
-            const bookingData = booking[0];
+          // Reconciliação automática de proposta vinculada
+          const payMeta =
+            typeof paymentRow.metadata === 'string'
+              ? JSON.parse(paymentRow.metadata)
+              : paymentRow.metadata || {};
+          const rawPropostaId =
+            payMeta?.propostaId ??
+            payMeta?.proposta_id ??
+            (body.data as { metadata?: Record<string, unknown> } | undefined)?.metadata?.proposta_id ??
+            (body.data as { metadata?: Record<string, unknown> } | undefined)?.metadata?.propostaId;
+
+          const propostaId = Number(rawPropostaId);
+          if (Number.isFinite(propostaId) && propostaId > 0) {
             try {
-              await sendPaymentConfirmed({
-                code: bookingData.booking_code,
-                guestName: bookingData.customer_name,
-                guestEmail: bookingData.customer_email,
-                propertyName: bookingData.item_name,
-                amount: parseFloat(bookingData.total),
-                paymentMethod: bookingData.payment_method || 'pix',
-              });
-            } catch (emailError) {
-              console.error('Erro ao enviar email de pagamento confirmado:', emailError);
+              if (deps.onPropostaPaid) {
+                await deps.onPropostaPaid(propostaId, paymentId.toString());
+              } else {
+                // Atualizar proposta no Postgres diretamente para status 'paid'
+                await queryDatabase(
+                  `UPDATE propostas SET status = 'paid', updated_at = CURRENT_TIMESTAMP WHERE id = $1 AND status != 'paid'`,
+                  [propostaId],
+                );
+              }
+            } catch (propError) {
+              console.error('[webhook-mp] Falha na reconciliação de proposta:', propError);
+            }
+          }
+
+          if (paymentRow.booking_id) {
+            const booking = await queryDatabase(
+              `SELECT booking_code, item_name, customer_name, customer_email, total, payment_method 
+               FROM bookings WHERE id = $1`,
+              [paymentRow.booking_id],
+            );
+
+            if (booking.length > 0) {
+              const bookingData = booking[0];
+              try {
+                await sendPaymentConfirmed({
+                  code: bookingData.booking_code,
+                  guestName: bookingData.customer_name,
+                  guestEmail: bookingData.customer_email,
+                  propertyName: bookingData.item_name,
+                  amount: parseFloat(bookingData.total),
+                  paymentMethod: bookingData.payment_method || 'pix',
+                });
+              } catch (emailError) {
+                console.error('Erro ao enviar email de pagamento confirmado:', emailError);
+              }
             }
           }
         }
