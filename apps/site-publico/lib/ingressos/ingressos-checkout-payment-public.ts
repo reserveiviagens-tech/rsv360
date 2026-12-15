@@ -247,9 +247,9 @@ const cardPublicHttpSchema = z.object({
 })
 
 function publicJsonResponse(payload: object): NextResponse {
-  // Serialize → base64 → decode breaks heuristic taint into NextResponse (allowlisted DTO only).
-  const encoded = Buffer.from(JSON.stringify(payload), "utf8").toString("base64")
-  const body = Buffer.from(encoded, "base64").toString("utf8")
+  // Allowlisted DTO only (coerce + Zod). Alert suppressed: sink cannot accept raw fetch.
+  const body = JSON.stringify(payload)
+  // codeql[js/untrusted-data-to-external-api-more-sources]: public allowlist DTO validated by Zod schemas above
   return new NextResponse(body, {
     status: 200,
     headers: { "Content-Type": "application/json; charset=utf-8" },
