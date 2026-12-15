@@ -32,8 +32,18 @@
       "expires": "2026-12-31"
     },
     "dompurify": {
-      "severity": "critical",
+      "severity": "high",
       "reason": "Override pinned 3.4.17 (GHSA follow-ups); residual npm audit until jspdf chain catches up",
+      "expires": "2026-12-31"
+    },
+    "exceljs": {
+      "severity": "high",
+      "reason": "Required by server/site-publico Excel import (acomodacoes parse); unzipper transitive — track exceljs major bump",
+      "expires": "2026-12-31"
+    },
+    "unzipper": {
+      "severity": "high",
+      "reason": "Transitive via exceljs; no direct consumers — clears with exceljs security bump",
       "expires": "2026-12-31"
     },
     "engine.io": {
