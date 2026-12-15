@@ -41,9 +41,13 @@ module.exports = {
   motion: {
     div: createMotionComponent('div'),
     span: createMotionComponent('span'),
+    p: createMotionComponent('p'),
     button: createMotionComponent('button'),
+    img: createMotionComponent('img'),
     card: createMotionComponent('div'),
   },
+  LayoutGroup: ({ children }) =>
+    React.createElement(React.Fragment, null, children),
   AnimatePresence: ({ children }) => {
     // Retornar Fragment com children
     if (!children) return null;
@@ -64,4 +68,5 @@ module.exports = {
   },
   useSpring: (value, config) => value,
   useInView: () => [React.createRef(), true],
+  useReducedMotion: () => false,
 };

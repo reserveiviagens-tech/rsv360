@@ -7,6 +7,9 @@
 @source '../components/**/*.{ts,tsx}';
 @source '../pages/**/*.{ts,tsx}';
 @source '../src/**/*.{ts,tsx}';
+/* Docs use example class names (e.g. bg-[url('...')]) that must not become real CSS */
+@source not '../*.md';
+@source not '../**/*.md';
 
 @theme {
   --breakpoint-xs: 29.6875rem;

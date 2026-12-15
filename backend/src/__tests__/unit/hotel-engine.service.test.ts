@@ -76,11 +76,12 @@ describe('Hotel Engine Service (Onda 5)', () => {
         },
       });
 
+      // ISO com offset fixo — evita que 'YYYY-MM-DD' (UTC) vire mês 11 no fuso BRT e 12 no CI.
       const quote = await hotelEngineService.calculateBookingQuote({
         hotelIdentifier: 'lacqua-diroma',
         acomodacaoId: 101,
-        checkIn: '2026-12-01',
-        checkOut: '2026-12-04', // 3 noites
+        checkIn: '2026-12-01T12:00:00-03:00',
+        checkOut: '2026-12-04T12:00:00-03:00', // 3 noites
         hospedes: 2,
       });
 
