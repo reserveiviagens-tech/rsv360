@@ -63,6 +63,11 @@ export class PropertyService {
     return this.repo.validateUserAccess(propertyId, userId);
   }
 
+  /** B3 — property-scoped role from property_users (not JWT platform role). */
+  async getUserAccess(propertyId: number, userId: number) {
+    return this.repo.getUserAccess(propertyId, userId);
+  }
+
   private generateSlug(name: string): string {
     return String(name || 'propriedade')
       .toLowerCase()
