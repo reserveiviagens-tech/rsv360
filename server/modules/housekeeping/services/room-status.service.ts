@@ -41,12 +41,12 @@ export class RoomStatusService {
     return updated;
   }
 
-  async getFloorMap() {
-    return this.repository.getRoomsByFloor();
+  async getFloorMap(propertyId?: number) {
+    return this.repository.getRoomsByFloor(propertyId);
   }
 
-  async getDashboard() {
-    return this.repository.getDashboardStats();
+  async getDashboard(propertyId?: number) {
+    return this.repository.getDashboardStats(propertyId);
   }
 
   async autoMarkDirtyAfterCheckout(bookingId: string | number) {

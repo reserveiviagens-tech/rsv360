@@ -59,8 +59,8 @@ export class MaintenanceService {
     } as Partial<MaintenanceOrder>);
   }
 
-  async getStats() {
-    return this.repository.getMaintenanceStats();
+  async getStats(propertyId?: number) {
+    return this.repository.getMaintenanceStats(propertyId);
   }
 }
 

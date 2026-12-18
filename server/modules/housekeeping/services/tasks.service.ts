@@ -69,12 +69,12 @@ export class TasksService {
     return this.repository.getTasksByAssignee(userId);
   }
 
-  async getTaskStats(dateRange?: { from?: string; to?: string }) {
-    return this.repository.getTaskStats(dateRange);
+  async getTaskStats(dateRange?: { from?: string; to?: string }, propertyId?: number) {
+    return this.repository.getTaskStats(dateRange, propertyId);
   }
 
-  async getWorkload() {
-    const tasks = await this.repository.listTasks();
+  async getWorkload(propertyId?: number) {
+    const tasks = await this.repository.listTasks(propertyId != null ? { property_id: propertyId } : {});
     const grouped = tasks.reduce<Record<string, { assignee: number | null; count: number; inProgress: number; pending: number; completed: number }>>((acc, task) => {
       const key = String(task.assigned_to || 'unassigned');
       if (!acc[key]) {
@@ -97,9 +97,12 @@ export class TasksService {
     return Object.values(grouped);
   }
 
-  async getTodayTasks() {
+  async getTodayTasks(propertyId?: number) {
     const today = new Date().toISOString().slice(0, 10);
-    return this.repository.listTasks({ date: today });
+    return this.repository.listTasks({
+      date: today,
+      ...(propertyId != null ? { property_id: propertyId } : {}),
+    });
   }
 }
 
