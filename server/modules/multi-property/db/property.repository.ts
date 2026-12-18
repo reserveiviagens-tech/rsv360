@@ -3,6 +3,9 @@ import type { Property, PropertyUser } from './schema';
 
 const pool = process.env.DATABASE_URL ? new Pool({ connectionString: process.env.DATABASE_URL }) : null;
 
+type QueryResult = { rows: any[] };
+type QueryFn = (sql: string, params?: unknown[]) => Promise<QueryResult>;
+
 function nowIso() {
   return new Date().toISOString();
 }
@@ -25,11 +28,49 @@ function toNumber(value: any, fallback = 0) {
   return Number.isFinite(parsed) ? parsed : fallback;
 }
 
+/**
+ * B1 — ACL / property persistence.
+ * - Memory fallback: Maps (tests / MULTI_PROPERTY_USE_DB !== 'true').
+ * - DB mode: parameterized SQL is the source of truth (no silent Map reads).
+ */
 export class PropertyRepository {
   private useFallback = false;
+  private queryFn: QueryFn | null = null;
   private properties = new Map<number, Property>();
   private propertyUsers = new Map<number, PropertyUser>();
   private nextId = { properties: 1, propertyUsers: 1 };
+
+  /** @internal Test seam — routes CRUD/ACL through a fake query runner (no DDL / no prod DB). */
+  setQueryRunnerForTests(fn: QueryFn): void {
+    this.queryFn = fn;
+    this.useFallback = false;
+    this.properties.clear();
+    this.propertyUsers.clear();
+  }
+
+  /** @internal */
+  resetMemoryFallbackForTests(): void {
+    this.queryFn = null;
+    this.useFallback = true;
+    this.properties.clear();
+    this.propertyUsers.clear();
+    this.nextId = { properties: 1, propertyUsers: 1 };
+    this.seedDefaultPropertyInMemory();
+  }
+
+  private usesDb(): boolean {
+    return !this.useFallback;
+  }
+
+  private async dbQuery(sql: string, params: unknown[] = []): Promise<QueryResult> {
+    if (this.queryFn) {
+      return this.queryFn(sql, params);
+    }
+    if (!pool) {
+      throw new Error('PropertyRepository: DATABASE_URL pool unavailable in DB mode');
+    }
+    return pool.query(sql, params);
+  }
 
   async init() {
     try {
@@ -131,6 +172,7 @@ export class PropertyRepository {
         await this.seedDefaultProperty();
       }
 
+      this.useFallback = false;
       return { fallback: false };
     } catch {
       this.useFallback = true;
@@ -163,7 +205,7 @@ export class PropertyRepository {
       total_rooms: toNumber(row.total_rooms),
       star_rating: row.star_rating !== null && row.star_rating !== undefined ? toNumber(row.star_rating) : undefined,
       amenities: Array.isArray(row.amenities) ? row.amenities : JSON.parse(row.amenities || '[]'),
-      settings: typeof row.settings === 'object' ? row.settings : JSON.parse(row.settings || '{}'),
+      settings: typeof row.settings === 'object' && row.settings !== null ? row.settings : JSON.parse(row.settings || '{}'),
       is_active: row.is_active !== false,
       created_at: row.created_at ? new Date(row.created_at).toISOString() : nowIso(),
       updated_at: row.updated_at ? new Date(row.updated_at).toISOString() : nowIso(),
@@ -187,6 +229,44 @@ export class PropertyRepository {
   }
 
   async createProperty(data: Partial<Property>): Promise<Property> {
+    if (this.usesDb()) {
+      const result = await this.dbQuery(
+        `insert into properties (
+          owner_id, name, slug, type, description, address_street, address_city, address_state,
+          address_zip, address_country, phone, email, website, logo_url, timezone, currency,
+          check_in_time, check_out_time, total_rooms, star_rating, amenities, settings, is_active
+        ) values (
+          $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23
+        ) returning *`,
+        [
+          toNumber(data.owner_id, 1),
+          String(data.name || 'Propriedade'),
+          data.slug || slugify(String(data.name || 'Propriedade')),
+          data.type || 'hotel',
+          data.description ?? null,
+          data.address_street ?? null,
+          data.address_city ?? null,
+          data.address_state ?? null,
+          data.address_zip ?? null,
+          data.address_country || 'Brasil',
+          data.phone ?? null,
+          data.email ?? null,
+          data.website ?? null,
+          data.logo_url ?? null,
+          data.timezone || 'America/Sao_Paulo',
+          data.currency || 'BRL',
+          data.check_in_time || '14:00',
+          data.check_out_time || '12:00',
+          toNumber(data.total_rooms, 0),
+          data.star_rating ?? null,
+          JSON.stringify(data.amenities || []),
+          JSON.stringify(data.settings || {}),
+          data.is_active ?? true,
+        ],
+      );
+      return this.propertyFromRow(result.rows[0]);
+    }
+
     const property: Property = {
       id: this.nextId.properties++,
       owner_id: toNumber(data.owner_id, 1),
@@ -220,11 +300,59 @@ export class PropertyRepository {
   }
 
   async getProperty(id: number): Promise<Property | null> {
+    if (this.usesDb()) {
+      const result = await this.dbQuery(`select * from properties where id = $1`, [Number(id)]);
+      return result.rows[0] ? this.propertyFromRow(result.rows[0]) : null;
+    }
     const property = this.properties.get(Number(id));
     return property ? clone(property) : null;
   }
 
   async updateProperty(id: number, data: Partial<Property>): Promise<Property | null> {
+    if (this.usesDb()) {
+      const existing = await this.getProperty(id);
+      if (!existing) return null;
+      const merged = { ...existing, ...data, updated_at: nowIso() } as Property;
+      const result = await this.dbQuery(
+        `update properties set
+          owner_id = $2, name = $3, slug = $4, type = $5, description = $6,
+          address_street = $7, address_city = $8, address_state = $9, address_zip = $10,
+          address_country = $11, phone = $12, email = $13, website = $14, logo_url = $15,
+          timezone = $16, currency = $17, check_in_time = $18, check_out_time = $19,
+          total_rooms = $20, star_rating = $21, amenities = $22, settings = $23,
+          is_active = $24, updated_at = now()
+         where id = $1
+         returning *`,
+        [
+          Number(id),
+          merged.owner_id,
+          merged.name,
+          merged.slug ?? null,
+          merged.type,
+          merged.description ?? null,
+          merged.address_street ?? null,
+          merged.address_city ?? null,
+          merged.address_state ?? null,
+          merged.address_zip ?? null,
+          merged.address_country,
+          merged.phone ?? null,
+          merged.email ?? null,
+          merged.website ?? null,
+          merged.logo_url ?? null,
+          merged.timezone,
+          merged.currency,
+          merged.check_in_time ?? null,
+          merged.check_out_time ?? null,
+          merged.total_rooms,
+          merged.star_rating ?? null,
+          JSON.stringify(merged.amenities || []),
+          JSON.stringify(merged.settings || {}),
+          merged.is_active,
+        ],
+      );
+      return result.rows[0] ? this.propertyFromRow(result.rows[0]) : null;
+    }
+
     const existing = this.properties.get(Number(id));
     if (!existing) return null;
     const updated = { ...existing, ...data, updated_at: nowIso() } as Property;
@@ -233,6 +361,13 @@ export class PropertyRepository {
   }
 
   async deleteProperty(id: number): Promise<boolean> {
+    if (this.usesDb()) {
+      const result = await this.dbQuery(
+        `update properties set is_active = false, updated_at = now() where id = $1 returning id`,
+        [Number(id)],
+      );
+      return result.rows.length > 0;
+    }
     const existing = this.properties.get(Number(id));
     if (!existing) return false;
     this.properties.set(Number(id), { ...existing, is_active: false, updated_at: nowIso() });
@@ -240,39 +375,64 @@ export class PropertyRepository {
   }
 
   /**
-   * C36-ID-06 (D1) — a property is returned ONLY when an ACTIVE `property_users`
-   * link ties it to this user.
-   *
-   * The previous fallback returned the first active property in the whole
-   * repository with a fabricated `role: 'owner'` whenever the user had no link.
-   * That manufactured an association the user never had, and it silently
-   * defeated the C36-ID-05 nullable contract downstream:
-   *
-   *   no link → first global property → getDefaultPropertyForUser() !== null
-   *
-   * K1: never select a global "first" property as a fallback.
-   * K2: only genuine active links qualify.
-   * K3: `role` always comes from the link record, never fabricated.
-   * K4: absence of association yields `[]` (and therefore `null` downstream).
+   * C36-ID-06 (D1) — only ACTIVE property_users links; never invent a global first property.
    */
   async listPropertiesByUser(userId: number): Promise<Array<Property & { role: string }>> {
+    if (this.usesDb()) {
+      const result = await this.dbQuery(
+        `select p.*, pu.role as link_role
+         from property_users pu
+         inner join properties p on p.id = pu.property_id
+         where pu.user_id = $1 and pu.is_active = true and p.is_active = true
+         order by p.id asc`,
+        [Number(userId)],
+      );
+      return result.rows.map((row) => ({
+        ...this.propertyFromRow(row),
+        role: String(row.link_role || 'staff'),
+      }));
+    }
+
     const result: Array<Property & { role: string }> = [];
     for (const link of this.propertyUsers.values()) {
       if (link.user_id === Number(userId) && link.is_active) {
         const property = this.properties.get(link.property_id);
-        if (property && property.is_active) result.push({ ...clone(property), role: link.role } as Property & { role: string });
+        if (property && property.is_active) {
+          result.push({ ...clone(property), role: link.role } as Property & { role: string });
+        }
       }
     }
     return result;
   }
 
   async getPropertyBySlug(slug: string): Promise<Property | null> {
+    if (this.usesDb()) {
+      const result = await this.dbQuery(`select * from properties where slug = $1 limit 1`, [slug]);
+      return result.rows[0] ? this.propertyFromRow(result.rows[0]) : null;
+    }
     const found = Array.from(this.properties.values()).find((property) => property.slug === slug);
     return found ? clone(found) : null;
   }
 
   async addUserToProperty(propertyId: number, userId: number, role: string): Promise<PropertyUser> {
-    const existing = Array.from(this.propertyUsers.values()).find((item) => item.property_id === Number(propertyId) && item.user_id === Number(userId));
+    if (this.usesDb()) {
+      const result = await this.dbQuery(
+        `insert into property_users (property_id, user_id, role, permissions, invited_at, accepted_at, is_active)
+         values ($1, $2, $3, '[]', now(), now(), true)
+         on conflict (property_id, user_id) do update set
+           role = excluded.role,
+           is_active = true,
+           accepted_at = coalesce(property_users.accepted_at, now()),
+           updated_at = now()
+         returning *`,
+        [Number(propertyId), Number(userId), role],
+      );
+      return this.propertyUserFromRow(result.rows[0]);
+    }
+
+    const existing = Array.from(this.propertyUsers.values()).find(
+      (item) => item.property_id === Number(propertyId) && item.user_id === Number(userId),
+    );
     const record: PropertyUser = existing || {
       id: this.nextId.propertyUsers++,
       property_id: Number(propertyId),
@@ -294,14 +454,36 @@ export class PropertyRepository {
   }
 
   async removeUserFromProperty(propertyId: number, userId: number): Promise<boolean> {
-    const found = Array.from(this.propertyUsers.values()).find((item) => item.property_id === Number(propertyId) && item.user_id === Number(userId));
+    if (this.usesDb()) {
+      const result = await this.dbQuery(
+        `update property_users set is_active = false, updated_at = now()
+         where property_id = $1 and user_id = $2 and is_active = true
+         returning id`,
+        [Number(propertyId), Number(userId)],
+      );
+      return result.rows.length > 0;
+    }
+    const found = Array.from(this.propertyUsers.values()).find(
+      (item) => item.property_id === Number(propertyId) && item.user_id === Number(userId),
+    );
     if (!found) return false;
     this.propertyUsers.set(found.id, { ...found, is_active: false, updated_at: nowIso() });
     return true;
   }
 
   async updateUserRole(propertyId: number, userId: number, role: string): Promise<PropertyUser | null> {
-    const found = Array.from(this.propertyUsers.values()).find((item) => item.property_id === Number(propertyId) && item.user_id === Number(userId));
+    if (this.usesDb()) {
+      const result = await this.dbQuery(
+        `update property_users set role = $3, updated_at = now()
+         where property_id = $1 and user_id = $2 and is_active = true
+         returning *`,
+        [Number(propertyId), Number(userId), role],
+      );
+      return result.rows[0] ? this.propertyUserFromRow(result.rows[0]) : null;
+    }
+    const found = Array.from(this.propertyUsers.values()).find(
+      (item) => item.property_id === Number(propertyId) && item.user_id === Number(userId),
+    );
     if (!found) return null;
     const updated = { ...found, role: role as PropertyUser['role'], updated_at: nowIso() };
     this.propertyUsers.set(found.id, updated);
@@ -309,13 +491,32 @@ export class PropertyRepository {
   }
 
   async listPropertyUsers(propertyId: number): Promise<PropertyUser[]> {
+    if (this.usesDb()) {
+      const result = await this.dbQuery(
+        `select * from property_users where property_id = $1 and is_active = true order by id asc`,
+        [Number(propertyId)],
+      );
+      return result.rows.map((row) => this.propertyUserFromRow(row));
+    }
     return Array.from(this.propertyUsers.values())
       .filter((item) => item.property_id === Number(propertyId) && item.is_active)
       .map((item) => clone(item));
   }
 
   async getUserAccess(propertyId: number, userId: number): Promise<PropertyUser | null> {
-    const found = Array.from(this.propertyUsers.values()).find((item) => item.property_id === Number(propertyId) && item.user_id === Number(userId) && item.is_active);
+    if (this.usesDb()) {
+      const result = await this.dbQuery(
+        `select * from property_users
+         where property_id = $1 and user_id = $2 and is_active = true
+         limit 1`,
+        [Number(propertyId), Number(userId)],
+      );
+      return result.rows[0] ? this.propertyUserFromRow(result.rows[0]) : null;
+    }
+    const found = Array.from(this.propertyUsers.values()).find(
+      (item) =>
+        item.property_id === Number(propertyId) && item.user_id === Number(userId) && item.is_active,
+    );
     return found ? clone(found) : null;
   }
 
@@ -324,9 +525,7 @@ export class PropertyRepository {
   }
 
   /**
-   * C36-ID-05 (D3) — nullable contract. A user with no property has NO default
-   * property. Returning a fabricated `1` would silently grant tenant scope, which
-   * is the exact fail-open class removed in C36-ID-04.
+   * C36-ID-05 (D3) — nullable contract. No fabricated property `1`.
    */
   async getDefaultPropertyForUser(userId: number): Promise<number | null> {
     const properties = await this.listPropertiesByUser(userId);
@@ -362,13 +561,13 @@ export class PropertyRepository {
     const result = await pool.query(
       `insert into properties (owner_id, name, slug, type, address_city, address_state, address_country, timezone, currency, total_rooms, is_active)
        values (1, 'Propriedade Principal', 'propriedade-principal', 'hotel', 'São Paulo', 'SP', 'Brasil', 'America/Sao_Paulo', 'BRL', 50, true)
-       returning *`
+       returning *`,
     );
     const property = this.propertyFromRow(result.rows[0]);
     await pool.query(
       `insert into property_users (property_id, user_id, role, accepted_at, is_active)
        values ($1, 1, 'owner', now(), true)`,
-      [property.id]
+      [property.id],
     );
   }
 
