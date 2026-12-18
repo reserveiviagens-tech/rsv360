@@ -33,6 +33,12 @@ function toBoolean(value: any, fallback = false) {
   return Boolean(value);
 }
 
+/** C1 — strict tenant match. Null/undefined property_id is NOT global. */
+function matchesPropertyId(rowPropertyId: unknown, filterPropertyId: number): boolean {
+  if (rowPropertyId === undefined || rowPropertyId === null || rowPropertyId === '') return false;
+  return Number(rowPropertyId) === Number(filterPropertyId);
+}
+
 function toText(value: any, fallback = '') {
   return value === undefined || value === null ? fallback : String(value);
 }
@@ -560,15 +566,15 @@ export class CrmRepository {
     if (filter.max_total_stays !== undefined && profile.total_stays > Number(filter.max_total_stays)) return false;
     if (filter.min_total_revenue !== undefined && profile.total_revenue < Number(filter.min_total_revenue)) return false;
     if (filter.max_total_revenue !== undefined && profile.total_revenue > Number(filter.max_total_revenue)) return false;
-    if (filter.property_id !== undefined && Number(profile.property_id || 0) !== Number(filter.property_id)) return false;
+    if (filter.property_id !== undefined && !matchesPropertyId(profile.property_id, Number(filter.property_id))) return false;
     if (filter.birthday_month !== undefined && monthIndex(profile.date_of_birth || '') + 1 !== Number(filter.birthday_month)) return false;
     return true;
   }
 
-  async searchProfiles(query: string, limit = 20) {
+  async searchProfiles(query: string, limit = 20, propertyId?: number) {
     const q = String(query || '').toLowerCase();
     return Array.from(this.guestProfiles.values())
-      .filter((profile) => this.profileMatches(profile, { query: q }))
+      .filter((profile) => this.profileMatches(profile, { query: q, property_id: propertyId }))
       .slice(0, limit)
       .map(clone);
   }
@@ -726,6 +732,10 @@ export class CrmRepository {
       if (filters.program_id !== undefined && member.program_id !== Number(filters.program_id)) return false;
       if (filters.tier && member.tier !== filters.tier) return false;
       if (filters.guest_profile_id !== undefined && member.guest_profile_id !== Number(filters.guest_profile_id)) return false;
+      if (filters.property_id !== undefined) {
+        const guest = this.guestProfiles.get(Number(member.guest_profile_id));
+        if (!guest || !matchesPropertyId(guest.property_id, Number(filters.property_id))) return false;
+      }
       return true;
     });
     const start = (page - 1) * limit;
@@ -852,6 +862,7 @@ export class CrmRepository {
       if (!filters) return true;
       if (filters.status && campaign.status !== filters.status) return false;
       if (filters.type && campaign.type !== filters.type) return false;
+      if (filters.property_id !== undefined && !matchesPropertyId(campaign.property_id, Number(filters.property_id))) return false;
       return true;
     });
     const start = (page - 1) * limit;
@@ -893,8 +904,12 @@ export class CrmRepository {
     return this.segments.delete(Number(id));
   }
 
-  async listSegments(userId: number) {
-    const all = Array.from(this.segments.values()).filter((segment) => Number(userId) === 0 || segment.user_id === Number(userId));
+  async listSegments(userId: number, propertyId?: number) {
+    const all = Array.from(this.segments.values()).filter((segment) => {
+      if (!(Number(userId) === 0 || segment.user_id === Number(userId))) return false;
+      if (propertyId !== undefined && !matchesPropertyId(segment.property_id, Number(propertyId))) return false;
+      return true;
+    });
     return all.map(clone);
   }
 

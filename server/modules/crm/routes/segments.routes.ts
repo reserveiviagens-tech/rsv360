@@ -16,13 +16,25 @@ function badRequest(res: import('express').Response, error: unknown) {
 }
 
 router.get('/', async (req, res) => {
-  res.json({ success: true, data: await segmentService.list(Number(req.query.userId || 0)) });
+  res.json({
+    success: true,
+    data: await segmentService.list(
+      Number(req.query.userId || 0),
+      Number((req as { propertyId?: unknown }).propertyId),
+    ),
+  });
 });
 
 router.post('/preview', async (req, res) => {
   try {
     const filter = SegmentPreviewBodySchema.parse(req.body ?? {});
-    res.json({ success: true, data: await segmentService.preview(filter) });
+    res.json({
+      success: true,
+      data: await segmentService.preview({
+        ...filter,
+        property_id: Number((req as { propertyId?: unknown }).propertyId),
+      }),
+    });
   } catch (error) {
     return badRequest(res, error);
   }

@@ -17,16 +17,27 @@ function badRequest(res: import('express').Response, error: unknown) {
   return badRequestShared(res, error, { successEnvelope: true });
 }
 
+function tenantPropertyId(req: { propertyId?: unknown }): number {
+  return Number(req.propertyId);
+}
+
 router.get('/', async (req, res) => {
   const page = req.query.page ? Number(req.query.page) : 1;
   const limit = req.query.limit ? Number(req.query.limit) : 20;
-  res.json({ success: true, data: await guestProfileService.list(req.query, page, limit) });
+  res.json({
+    success: true,
+    data: await guestProfileService.list({ ...req.query, property_id: tenantPropertyId(req) }, page, limit),
+  });
 });
 
 router.get('/search', async (req, res) => {
   res.json({
     success: true,
-    data: await guestProfileService.search(String(req.query.q || ''), req.query.limit ? Number(req.query.limit) : 20),
+    data: await guestProfileService.search(
+      String(req.query.q || ''),
+      req.query.limit ? Number(req.query.limit) : 20,
+      tenantPropertyId(req),
+    ),
   });
 });
 
@@ -67,7 +78,9 @@ router.get('/:id', async (req, res) => {
   try {
     const id = parsePositiveIntId(req.params.id);
     const profile = await guestProfileService.get(id);
-    if (!profile) return res.status(404).json({ success: false, error: 'Perfil não encontrado' });
+    if (!profile || profile.property_id == null || Number(profile.property_id) !== tenantPropertyId(req)) {
+      return res.status(404).json({ success: false, error: 'Perfil não encontrado' });
+    }
     res.json({ success: true, data: profile });
   } catch (error) {
     return badRequest(res, error);
