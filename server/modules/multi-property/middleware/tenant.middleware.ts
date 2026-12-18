@@ -1,6 +1,10 @@
 /**
  * C36-ID-04 — Property tenant identity hardening.
  *
+ * PACR A2 (post A1+B1): with `X-Property-Id` / `?property_id`, ALWAYS call
+ * `validateUserAccess(propertyId, req.user.id)`. No authenticated user → 401
+ * UNAUTHENTICATED. Never accept an unbound ("solta") property claim.
+ *
  * SECURITY INVARIANTS enforced here:
  *   I1 — user identity derives ONLY from `req.user.id`. The `x-user-id` header is
  *        never an identity authority (it was: client could impersonate a user).
@@ -9,10 +13,9 @@
  *   I4 — repository/service errors propagate; they are never converted into a
  *        default property.
  *
- * Deliberately out of scope (C36-ID-05): downstream `|| 1` fallbacks in the
- * notifications routes and the fail-open `tenant.service.ts` resolver.
- * Deliberately out of scope (I6): `/api/properties`, which is mounted BEFORE this
- * middleware and owns its own authenticateJwt + requireRole chain.
+ * Deliberately out of scope (C36-ID-05 / A3 residuals): downstream `|| 1`
+ * fallbacks in notifications routes. `tenant.service.ts` fail-open resolver was
+ * removed. Deliberately out of scope (I6): `/api/properties` (B3 membership).
  */
 import type { Request, Response, NextFunction } from 'express';
 import { PropertyRepository } from '../db/property.repository';
