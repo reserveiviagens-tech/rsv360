@@ -73,112 +73,21 @@ export class PropertyRepository {
   }
 
   async init() {
-    try {
-      if (!pool || process.env.NODE_ENV === 'test' || process.env.MULTI_PROPERTY_USE_DB !== 'true') {
-        this.useFallback = true;
-        this.seedDefaultPropertyInMemory();
-        return { fallback: true };
-      }
-
-      await pool.query(`
-        create table if not exists properties (
-          id serial primary key,
-          owner_id integer not null,
-          name varchar(200) not null,
-          slug varchar(100),
-          type varchar(50) default 'hotel',
-          description text,
-          address_street varchar(255),
-          address_city varchar(100),
-          address_state varchar(50),
-          address_zip varchar(20),
-          address_country varchar(50) default 'Brasil',
-          phone varchar(50),
-          email varchar(255),
-          website varchar(255),
-          logo_url text,
-          timezone varchar(50) default 'America/Sao_Paulo',
-          currency varchar(3) default 'BRL',
-          check_in_time time default '14:00',
-          check_out_time time default '12:00',
-          total_rooms integer default 0,
-          star_rating integer,
-          amenities text default '[]',
-          settings text default '{}',
-          is_active boolean default true,
-          created_at timestamp default now(),
-          updated_at timestamp default now()
-        )
-      `);
-      await pool.query(`
-        create table if not exists property_users (
-          id serial primary key,
-          property_id integer references properties(id) on delete cascade,
-          user_id integer not null,
-          role varchar(30) default 'staff',
-          permissions text default '[]',
-          invited_by integer,
-          invited_at timestamp,
-          accepted_at timestamp,
-          is_active boolean default true,
-          created_at timestamp default now(),
-          updated_at timestamp default now(),
-          unique(property_id, user_id)
-        )
-      `);
-      for (const column of [
-        'slug varchar(100)',
-        "type varchar(50) default 'hotel'",
-        'description text',
-        'address_street varchar(255)',
-        'address_city varchar(100)',
-        'address_state varchar(50)',
-        'address_zip varchar(20)',
-        "address_country varchar(50) default 'Brasil'",
-        'phone varchar(50)',
-        'email varchar(255)',
-        'website varchar(255)',
-        'logo_url text',
-        "timezone varchar(50) default 'America/Sao_Paulo'",
-        "currency varchar(3) default 'BRL'",
-        "check_in_time time default '14:00'",
-        "check_out_time time default '12:00'",
-        'total_rooms integer default 0',
-        'star_rating integer',
-        "amenities text default '[]'",
-        "settings text default '{}'",
-        'is_active boolean default true',
-        'created_at timestamp default now()',
-        'updated_at timestamp default now()',
-      ]) {
-        await pool.query(`alter table if exists properties add column if not exists ${column}`);
-      }
-      for (const column of [
-        'property_id integer',
-        "role varchar(30) default 'staff'",
-        "permissions text default '[]'",
-        'invited_by integer',
-        'invited_at timestamp',
-        'accepted_at timestamp',
-        'is_active boolean default true',
-        'created_at timestamp default now()',
-        'updated_at timestamp default now()',
-      ]) {
-        await pool.query(`alter table if exists property_users add column if not exists ${column}`);
-      }
-
-      const countResult = await pool.query(`select count(*)::int as count from properties`);
-      if (toNumber(countResult.rows[0]?.count) === 0) {
-        await this.seedDefaultProperty();
-      }
-
-      this.useFallback = false;
-      return { fallback: false };
-    } catch {
+    if (!pool || process.env.NODE_ENV === 'test' || process.env.MULTI_PROPERTY_USE_DB !== 'true') {
       this.useFallback = true;
       this.seedDefaultPropertyInMemory();
       return { fallback: true };
     }
+
+    // D1 — schema is owned by versioned migration 0063. Boot never CREATE/ALTER.
+    // Missing tables or FK errors propagate; never fail-open to memory ACL.
+    const countResult = await pool.query(`select count(*)::int as count from properties`);
+    if (toNumber(countResult.rows[0]?.count) === 0) {
+      await this.seedDefaultProperty();
+    }
+
+    this.useFallback = false;
+    return { fallback: false };
   }
 
   private propertyFromRow(row: any): Property {
@@ -567,7 +476,10 @@ export class PropertyRepository {
     const property = this.propertyFromRow(result.rows[0]);
     await pool.query(
       `insert into property_users (property_id, user_id, role, accepted_at, is_active)
-       values ($1, 1, 'owner', now(), true)`,
+       select $1, u.id, 'owner', now(), true
+       from users u
+       where u.id = 1
+       on conflict (property_id, user_id) do nothing`,
       [property.id],
     );
   }
