@@ -20,7 +20,7 @@ router.get('/', async (req, res) => {
     competitor_name: req.query.competitor_name as string | undefined,
     date: req.query.date as string | undefined,
     source: req.query.source as string | undefined,
-    property_id: req.query.property_id ? Number(req.query.property_id) : undefined,
+    property_id: Number((req as { propertyId?: unknown }).propertyId),
   });
   res.json({ success: true, data });
 });
@@ -55,14 +55,20 @@ router.get('/comparison', async (req, res) => {
   res.json({ success: true, data });
 });
 
-router.get('/summary', async (_req, res) => {
-  res.json({ success: true, data: await competitorService.getCompetitorSummary() });
+router.get('/summary', async (req, res) => {
+  res.json({
+    success: true,
+    data: await competitorService.getCompetitorSummary(Number((req as { propertyId?: unknown }).propertyId)),
+  });
 });
 
 router.get('/:id', async (req, res) => {
   try {
     const id = parsePositiveIntId(req.params.id);
-    const item = await competitorService.getCompetitorRateById(id);
+    const item = await competitorService.getCompetitorRateById(
+      id,
+      Number((req as { propertyId?: unknown }).propertyId),
+    );
     if (!item) return res.status(404).json({ success: false, error: 'Rate not found' });
     res.json({ success: true, data: item });
   } catch (error) {
