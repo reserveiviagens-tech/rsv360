@@ -200,8 +200,21 @@ async function dispatchNotification(input) {
   }
 
   const def = getEventDefinition(eventKey);
-  const propertyId = input.propertyId || 1;
-  const config = await repo.getTenantConfig(propertyId);
+  const parsedPropertyId = Number(input.propertyId);
+  const propertyId =
+    Number.isInteger(parsedPropertyId) && parsedPropertyId > 0 ? parsedPropertyId : null;
+  // A3: never load tenant config for a fabricated property 1.
+  const config = propertyId
+    ? await repo.getTenantConfig(propertyId)
+    : {
+        email_enabled: true,
+        whatsapp_enabled: true,
+        sms_enabled: false,
+        push_enabled: true,
+        ops_email: process.env.AUCTION_OPERATOR_EMAIL || null,
+        ops_whatsapp: process.env.AUCTION_OPERATOR_WHATSAPP || null,
+        push_webhook_url: process.env.PUSH_WEBHOOK_URL || null,
+      };
   const payload = input.payload || {};
   const { title, body } = buildMessage(eventKey, payload);
   const channels = input.channels || def.defaultChannels || ['in_app'];
@@ -227,7 +240,9 @@ async function dispatchNotification(input) {
   }
 
   if (channels.includes('in_app') && audience === 'operator') {
-    try {
+    if (!propertyId) {
+      results.push({ channel: 'in_app_ops', success: false, error: 'propertyId_required' });
+    } else try {
       await repo.pushOpsFeed(propertyId, {
         eventKey,
         domain: String(payload.domain || eventKey.split('.')[0] || 'general'),
@@ -296,7 +311,7 @@ async function dispatchNotification(input) {
 async function sendChannelTest({ channel, propertyId, recipient, actorUserId }) {
   return dispatchNotification({
     eventKey: 'system.test',
-    propertyId: propertyId || 1,
+    propertyId,
     userId: actorUserId ? String(actorUserId) : undefined,
     recipient,
     payload: { testMessage: `Teste ${channel} — Central RSV360`, channel },

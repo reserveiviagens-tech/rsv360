@@ -5,6 +5,11 @@
  * `validateUserAccess(propertyId, req.user.id)`. No authenticated user → 401
  * UNAUTHENTICATED. Never accept an unbound ("solta") property claim.
  *
+ * PACR A3: never fail-open to `propertyId = 1` on absence or catch.
+ * Errors propagate (`next(error)`). `tenant.service.ts` fail-open resolver
+ * was removed (C36-ID-05 D2). Downstream notification routes must not
+ * re-introduce `|| 1` after this middleware leaves scope unset.
+ *
  * SECURITY INVARIANTS enforced here:
  *   I1 — user identity derives ONLY from `req.user.id`. The `x-user-id` header is
  *        never an identity authority (it was: client could impersonate a user).
@@ -13,9 +18,10 @@
  *   I4 — repository/service errors propagate; they are never converted into a
  *        default property.
  *
- * Deliberately out of scope (C36-ID-05 / A3 residuals): downstream `|| 1`
- * fallbacks in notifications routes. `tenant.service.ts` fail-open resolver was
- * removed. Deliberately out of scope (I6): `/api/properties` (B3 membership).
+ * Deliberately out of scope: tracking/metrics `|| 1` labels,
+ * `with-property.ts` fail-open filters (C1/C5).
+ * Notification HTTP/dispatch/hooks no longer default to property 1 (A3).
+ * Deliberately out of scope (I6): `/api/properties` (B3 membership).
  */
 import type { Request, Response, NextFunction } from 'express';
 import { PropertyRepository } from '../db/property.repository';

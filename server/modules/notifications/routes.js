@@ -3,6 +3,10 @@ const { authenticateJwt, requireRole } = require('../../middleware/auth.middlewa
 const repo = require('./notification.repository');
 const dispatch = require('./notification-dispatch.service');
 const catalog = require('./notification-events.catalog');
+const {
+  requireRequestPropertyScope,
+  requireExplicitPropertyId,
+} = require('./property-scope');
 
 const router = express.Router();
 
@@ -20,8 +24,8 @@ const adminAuth = [authenticateJwt, (req, res, next) => {
   return next();
 }];
 
-function propertyIdFromReq(req) {
-  return req.propertyId || req.user?.propertyId || 1;
+function propertyIdFromReq(req, res) {
+  return requireRequestPropertyScope(req, res);
 }
 
 function internalDispatchAuth(req, res, next) {
@@ -43,7 +47,8 @@ function dispatchAuth(req, res, next) {
 
 router.get('/ops/feed/internal', dispatchAuth, async (req, res) => {
   try {
-    const propertyId = parseInt(String(req.query.propertyId || '1'), 10);
+    const propertyId = requireExplicitPropertyId(req.query.propertyId, res);
+    if (propertyId === null) return;
     const items = await repo.listOpsFeed(propertyId);
     res.json({
       success: true,
@@ -73,7 +78,8 @@ router.patch('/ops/feed/:id/ack/internal', dispatchAuth, async (req, res) => {
 
 router.get('/config/tenant/internal', dispatchAuth, async (req, res) => {
   try {
-    const propertyId = parseInt(String(req.query.propertyId || '1'), 10);
+    const propertyId = requireExplicitPropertyId(req.query.propertyId, res);
+    if (propertyId === null) return;
     const config = await repo.getTenantConfig(propertyId);
     res.json({ success: true, data: config });
   } catch (err) {
@@ -83,7 +89,8 @@ router.get('/config/tenant/internal', dispatchAuth, async (req, res) => {
 
 router.put('/config/tenant/internal', dispatchAuth, async (req, res) => {
   try {
-    const propertyId = parseInt(String(req.query.propertyId || '1'), 10);
+    const propertyId = requireExplicitPropertyId(req.query.propertyId, res);
+    if (propertyId === null) return;
     const config = await repo.upsertTenantConfig(propertyId, req.body || {}, null);
     res.json({ success: true, data: config });
   } catch (err) {
@@ -93,13 +100,15 @@ router.put('/config/tenant/internal', dispatchAuth, async (req, res) => {
 
 router.post('/test/internal', dispatchAuth, async (req, res) => {
   try {
-    const { channel, email, phone, propertyId } = req.body || {};
+    const { channel, email, phone, propertyId: rawPropertyId } = req.body || {};
     if (!channel) {
       return res.status(400).json({ success: false, error: 'channel é obrigatório' });
     }
+    const propertyId = requireExplicitPropertyId(rawPropertyId, res);
+    if (propertyId === null) return;
     const result = await dispatch.sendChannelTest({
       channel,
-      propertyId: propertyId || 1,
+      propertyId,
       recipient: { email, phone },
     });
     res.json({ success: result.success, data: result });
@@ -178,7 +187,8 @@ router.patch('/preferences', ...customerAuth, async (req, res) => {
 
 router.get('/ops/feed', ...opsAuth, async (req, res) => {
   try {
-    const propertyId = propertyIdFromReq(req);
+    const propertyId = propertyIdFromReq(req, res);
+    if (propertyId === null) return;
     const items = await repo.listOpsFeed(propertyId);
     res.json({
       success: true,
@@ -202,7 +212,9 @@ router.patch('/ops/feed/:id/ack', ...opsAuth, async (req, res) => {
 
 router.get('/config/tenant', ...adminAuth, async (req, res) => {
   try {
-    const config = await repo.getTenantConfig(propertyIdFromReq(req));
+    const propertyId = propertyIdFromReq(req, res);
+    if (propertyId === null) return;
+    const config = await repo.getTenantConfig(propertyId);
     res.json({
       success: true,
       data: {
@@ -217,8 +229,10 @@ router.get('/config/tenant', ...adminAuth, async (req, res) => {
 
 router.put('/config/tenant', ...adminAuth, async (req, res) => {
   try {
+    const propertyId = propertyIdFromReq(req, res);
+    if (propertyId === null) return;
     const config = await repo.upsertTenantConfig(
-      propertyIdFromReq(req),
+      propertyId,
       req.body || {},
       req.user?.id,
     );
@@ -271,9 +285,11 @@ router.post('/test', ...adminAuth, async (req, res) => {
     if (!channel) {
       return res.status(400).json({ success: false, error: 'channel é obrigatório' });
     }
+    const propertyId = propertyIdFromReq(req, res);
+    if (propertyId === null) return;
     const result = await dispatch.sendChannelTest({
       channel,
-      propertyId: propertyIdFromReq(req),
+      propertyId,
       recipient: { email, phone },
       actorUserId: req.user?.id,
     });
@@ -289,6 +305,11 @@ router.post('/dispatch', dispatchAuth, async (req, res) => {
     if (!eventKey) {
       return res.status(400).json({ success: false, error: 'eventKey é obrigatório' });
     }
+    const scopedPropertyId =
+      propertyId !== undefined && propertyId !== null && propertyId !== ''
+        ? requireExplicitPropertyId(propertyId, res)
+        : propertyIdFromReq(req, res);
+    if (scopedPropertyId === null) return;
     const result = await dispatch.dispatchNotification({
       eventKey,
       userId: userId ? String(userId) : undefined,
@@ -296,7 +317,7 @@ router.post('/dispatch', dispatchAuth, async (req, res) => {
       payload,
       channels,
       audience,
-      propertyId: propertyId || propertyIdFromReq(req),
+      propertyId: scopedPropertyId,
     });
     res.status(result.success ? 200 : 502).json({ success: result.success, data: result });
   } catch (err) {
@@ -307,7 +328,9 @@ router.post('/dispatch', dispatchAuth, async (req, res) => {
 /** Alias compatível com turismo settings — categoria notificações */
 router.get('/settings/notificacoes', ...adminAuth, async (req, res) => {
   try {
-    const config = await repo.getTenantConfig(propertyIdFromReq(req));
+    const propertyId = propertyIdFromReq(req, res);
+    if (propertyId === null) return;
+    const config = await repo.getTenantConfig(propertyId);
     res.json({
       success: true,
       data: {
@@ -336,8 +359,10 @@ router.patch('/settings/notificacoes/:key', ...adminAuth, async (req, res) => {
     };
     const field = map[req.params.key];
     if (!field) return res.status(404).json({ success: false, error: 'Configuração desconhecida' });
+    const propertyId = propertyIdFromReq(req, res);
+    if (propertyId === null) return;
     const config = await repo.upsertTenantConfig(
-      propertyIdFromReq(req),
+      propertyId,
       { [field]: req.body?.value },
       req.user?.id,
     );
