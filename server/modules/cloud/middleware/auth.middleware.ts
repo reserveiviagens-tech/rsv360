@@ -1,6 +1,12 @@
 import { Request, Response, NextFunction } from 'express';
 
-/** Cloud stub auth — string ids for uploadedBy (varchar); omit global Request.user (numeric id). */
+import { authenticateJwt, requireRole } from '../../../middleware/auth.middleware';
+
+/**
+ * C4 — cloud auth is fail-closed.
+ * Real JWT + staff role. Never mock identity.
+ * String ids for uploadedBy (varchar); omit global Request.user (numeric id).
+ */
 export interface AuthenticatedRequest extends Omit<Request, 'user'> {
   user?: {
     id: string;
@@ -9,27 +15,29 @@ export interface AuthenticatedRequest extends Omit<Request, 'user'> {
   };
 }
 
-export const authenticate = (req: Request, res: Response, next: NextFunction) => {
-  // Simple authentication middleware - in production this would validate JWT tokens
-  const authHeader = req.headers.authorization;
+const requireCloudStaff = requireRole('admin', 'manager');
 
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    return res.status(401).json({ error: 'Authentication required' });
-  }
-
-  const token = authHeader.substring(7);
-
-  // For now, just check if token exists - in production validate JWT
-  if (!token) {
-    return res.status(401).json({ error: 'Invalid token' });
-  }
-
-  // Mock user - in production decode from JWT
+function bindCloudUser(req: Request): boolean {
+  const user = req.user;
+  const id = user?.id;
+  if (!user || id == null || !Number.isFinite(id) || id <= 0) return false;
   (req as unknown as AuthenticatedRequest).user = {
-    id: 'user-123',
-    email: 'user@example.com',
-    role: 'admin',
+    id: String(id),
+    email: user.email || '',
+    role: user.role || '',
   };
+  return true;
+}
 
-  next();
-};
+export async function authenticate(req: Request, res: Response, next: NextFunction) {
+  await authenticateJwt(req, res, () => {
+    if (res.headersSent) return;
+    requireCloudStaff(req, res, () => {
+      if (res.headersSent) return;
+      if (!bindCloudUser(req)) {
+        return res.status(401).json({ error: 'Authentication required' });
+      }
+      return next();
+    });
+  });
+}
