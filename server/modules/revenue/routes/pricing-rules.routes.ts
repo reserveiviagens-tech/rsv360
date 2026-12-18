@@ -16,12 +16,16 @@ function badRequest(res: import('express').Response, error: unknown) {
   return badRequestShared(res, error, { successEnvelope: true });
 }
 
+function tenantPropertyId(req: { propertyId?: unknown }): number {
+  return Number(req.propertyId);
+}
+
 router.get('/', async (_req, res) => {
   const rules = await pricingRulesService.listRules({
     is_active: _req.query.is_active === 'true' ? true : _req.query.is_active === 'false' ? false : undefined,
     roomTypeId: _req.query.roomTypeId ? Number(_req.query.roomTypeId) : undefined,
     channel: _req.query.channel as string | undefined,
-    property_id: _req.query.property_id ? Number(_req.query.property_id) : undefined,
+    property_id: tenantPropertyId(_req),
   });
   res.json({ success: true, data: rules });
 });
@@ -38,7 +42,7 @@ router.post('/', async (req, res) => {
 
 /** SKIP body: seed uses query only. */
 router.post('/seed', async (_req, res) => {
-  const rules = await pricingRulesService.seedDefaults(_req.query.property_id ? Number(_req.query.property_id) : undefined);
+  const rules = await pricingRulesService.seedDefaults(tenantPropertyId(_req));
   res.json({ success: true, data: { count: rules.length } });
 });
 
@@ -68,7 +72,9 @@ router.get('/:id', async (req, res) => {
   try {
     const id = parsePositiveIntId(req.params.id);
     const rule = await pricingRulesService.getRuleById(id);
-    if (!rule) return res.status(404).json({ success: false, error: 'Rule not found' });
+    if (!rule || Number(rule.property_id) !== tenantPropertyId(req) || rule.property_id == null) {
+      return res.status(404).json({ success: false, error: 'Rule not found' });
+    }
     res.json({ success: true, data: rule });
   } catch (error) {
     return badRequest(res, error);

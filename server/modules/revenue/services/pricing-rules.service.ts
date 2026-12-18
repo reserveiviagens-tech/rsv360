@@ -205,14 +205,15 @@ export class PricingRulesService {
       },
     ];
 
-    const existing = await this.listRules();
+    const tenantFilter = propertyId ? { property_id: propertyId } : undefined;
+    const existing = await this.listRules(tenantFilter);
     for (const rule of defaults) {
       const found = existing.find((item) => item.name === rule.name);
       if (!found) {
         await this.createRule({ ...rule, property_id: propertyId });
       }
     }
-    return this.listRules();
+    return this.listRules(tenantFilter);
   }
 }
 

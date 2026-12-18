@@ -78,6 +78,12 @@ function toNumber(value: any) {
   return Number.isFinite(parsed) ? parsed : undefined;
 }
 
+/** C1 — strict tenant match. Null/undefined property_id is NOT global. */
+function matchesPropertyId(rowPropertyId: unknown, filterPropertyId: number): boolean {
+  if (rowPropertyId === undefined || rowPropertyId === null || rowPropertyId === '') return false;
+  return Number(rowPropertyId) === Number(filterPropertyId);
+}
+
 function toBoolean(value: any) {
   if (typeof value === 'boolean') return value;
   if (typeof value === 'string') return ['true', '1', 'yes'].includes(value.toLowerCase());
@@ -437,7 +443,7 @@ export class RevenueRepository {
       rows = rows.filter((rule) => !rule.channel);
     }
     if (filters?.property_id !== undefined) {
-      rows = rows.filter((rule) => Number(rule.property_id) === Number(filters.property_id) || rule.property_id === undefined || rule.property_id === null);
+      rows = rows.filter((rule) => matchesPropertyId(rule.property_id, Number(filters.property_id)));
     }
 
     return rows.sort((left, right) => left.priority - right.priority);
@@ -849,7 +855,7 @@ export class RevenueRepository {
       rows = rows.filter((rate) => rate.source === filters.source);
     }
     if (filters?.property_id !== undefined) {
-      rows = rows.filter((rate) => Number(rate.property_id) === Number(filters.property_id));
+      rows = rows.filter((rate) => matchesPropertyId(rate.property_id, Number(filters.property_id)));
     }
 
     return rows.sort((left, right) => right.captured_at.localeCompare(left.captured_at));

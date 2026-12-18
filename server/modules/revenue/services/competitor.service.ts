@@ -21,8 +21,10 @@ export class CompetitorService {
     return revenueRepository.listCompetitorRates(filters);
   }
 
-  async getCompetitorRateById(id: number) {
-    const rates = await revenueRepository.listCompetitorRates();
+  async getCompetitorRateById(id: number, propertyId?: number) {
+    const rates = await revenueRepository.listCompetitorRates(
+      propertyId != null ? { property_id: propertyId } : undefined,
+    );
     return rates.find((rate) => Number(rate.id) === Number(id)) || null;
   }
 
@@ -96,8 +98,10 @@ export class CompetitorService {
     };
   }
 
-  async getCompetitorSummary() {
-    const rates = await revenueRepository.listCompetitorRates();
+  async getCompetitorSummary(propertyId?: number) {
+    const rates = await revenueRepository.listCompetitorRates(
+      propertyId != null ? { property_id: propertyId } : undefined,
+    );
     const grouped = new Map<string, { name: string; prices: number[]; lastCapturedAt: string; datesCovered: Set<string> }>();
 
     for (const rate of rates) {

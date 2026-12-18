@@ -35,15 +35,24 @@ router.use(requireRole('admin', 'manager'));
 // SOMENTE autorização — nenhuma lógica de pricing/calendar/forecast alterada.
 router.use(requireRevenueManager);
 
-router.use((req, _res, next) => {
-  const propertyId = (req as any).propertyId;
-  if (propertyId !== undefined) {
-    (req.query as any).property_id = (req.query as any).property_id || String(propertyId);
-    if (req.body && typeof req.body === 'object' && !Array.isArray(req.body)) {
-      (req.body as any).property_id = (req.body as any).property_id || propertyId;
-    }
+/**
+ * C1 — tenant scope is mandatory. Express 5 exposes req.query as a getter, so
+ * mutating query.property_id is discarded. Listing routes must read req.propertyId.
+ * Body property_id is overwritten so clients cannot write another tenant.
+ */
+router.use((req, res, next) => {
+  const propertyId = Number((req as { propertyId?: unknown }).propertyId);
+  if (!Number.isInteger(propertyId) || propertyId <= 0) {
+    return res.status(403).json({
+      success: false,
+      error: 'Nenhuma propriedade no contexto',
+      code: 'PROPERTY_CONTEXT_REQUIRED',
+    });
   }
-  next();
+  if (req.body && typeof req.body === 'object' && !Array.isArray(req.body)) {
+    (req.body as { property_id?: number }).property_id = propertyId;
+  }
+  return next();
 });
 
 router.use('/rules', pricingRulesRoutes);
