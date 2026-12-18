@@ -51,6 +51,7 @@ router.get('/comparison', async (req, res) => {
     String(req.query.start || req.query.startDate || ''),
     String(req.query.end || req.query.endDate || ''),
     req.query.roomTypeId ? Number(req.query.roomTypeId) : 1,
+    Number((req as { propertyId?: unknown }).propertyId),
   );
   res.json({ success: true, data });
 });

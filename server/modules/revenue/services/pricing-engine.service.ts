@@ -1,4 +1,4 @@
-import { revenueRepository } from '../db/revenue.repository';
+import { revenueRepository, requireRevenuePropertyId } from '../db/revenue.repository';
 import type { AppliedRule, PricingRule } from '../db/schema';
 import { pricingRulesService } from './pricing-rules.service';
 
@@ -11,6 +11,7 @@ type DynamicOptions = {
   maxPrice?: number;
   occupancyRate?: number;
   events?: string[];
+  propertyId?: number;
 };
 
 function roundPrice(value: number) {
@@ -31,12 +32,13 @@ function dateInRange(date: string, range: { start: string; end: string }) {
 
 export class PricingEngineService {
   async calculateDynamicPrice(roomTypeId: number, date: string, options: DynamicOptions = {}) {
+    const tenantId = requireRevenuePropertyId(options.propertyId);
     const targetDate = dateOnly(date);
-    const occupancyRate = options.occupancyRate ?? await revenueRepository.getOccupancyRate(targetDate, roomTypeId);
+    const occupancyRate = options.occupancyRate ?? await revenueRepository.getOccupancyRate(targetDate, roomTypeId, tenantId);
     const dayOfWeek = new Date(targetDate).getDay();
     const advanceDays = daysBetween(new Date(), targetDate);
-    const basePrice = options.basePrice ?? await revenueRepository.getBasePriceForRoomType(roomTypeId);
-    const rules = (options.hypotheticalRules || await pricingRulesService.getActiveRules(roomTypeId, options.channel))
+    const basePrice = options.basePrice ?? await revenueRepository.getBasePriceForRoomType(roomTypeId, tenantId);
+    const rules = (options.hypotheticalRules || await pricingRulesService.getActiveRules(roomTypeId, options.channel, tenantId))
       .filter((rule) => rule.is_active !== false)
       .sort((left, right) => left.priority - right.priority);
 
@@ -157,9 +159,10 @@ export class PricingEngineService {
     };
   }
 
-  async getOptimalPrice(roomTypeId: number, date: string) {
-    const currentPrice = (await this.calculateDynamicPrice(roomTypeId, date)).calculatedPrice;
-    const competitorRates = await revenueRepository.getCompetitorRatesForDate(date);
+  async getOptimalPrice(roomTypeId: number, date: string, propertyId: number) {
+    const tenantId = requireRevenuePropertyId(propertyId);
+    const currentPrice = (await this.calculateDynamicPrice(roomTypeId, date, { propertyId: tenantId })).calculatedPrice;
+    const competitorRates = await revenueRepository.getCompetitorRatesForDate(date, tenantId);
     const competitorAvg = competitorRates.length
       ? competitorRates.reduce((sum, rate) => sum + Number(rate.price || 0), 0) / competitorRates.length
       : currentPrice;
@@ -183,8 +186,8 @@ export class PricingEngineService {
     };
   }
 
-  async simulatePrice(roomTypeId: number, date: string, hypotheticalRules: PricingRule[]) {
-    return this.calculateDynamicPrice(roomTypeId, date, { hypotheticalRules });
+  async simulatePrice(roomTypeId: number, date: string, hypotheticalRules: PricingRule[], propertyId: number) {
+    return this.calculateDynamicPrice(roomTypeId, date, { hypotheticalRules, propertyId: requireRevenuePropertyId(propertyId) });
   }
 }
 

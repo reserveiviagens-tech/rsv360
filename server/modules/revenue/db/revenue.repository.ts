@@ -84,6 +84,15 @@ function matchesPropertyId(rowPropertyId: unknown, filterPropertyId: number): bo
   return Number(rowPropertyId) === Number(filterPropertyId);
 }
 
+/** C-cal — calendar/forecast/KPI/engine require an explicit tenant. */
+export function requireRevenuePropertyId(propertyId: unknown): number {
+  const parsed = Number(propertyId);
+  if (!Number.isInteger(parsed) || parsed <= 0) {
+    throw Object.assign(new Error('Nenhuma propriedade no contexto'), { code: 'PROPERTY_CONTEXT_REQUIRED' });
+  }
+  return parsed;
+}
+
 function toBoolean(value: any) {
   if (typeof value === 'boolean') return value;
   if (typeof value === 'string') return ['true', '1', 'yes'].includes(value.toLowerCase());
@@ -242,7 +251,14 @@ function mapBookingRow(row: Row) {
     check_in_date: String(pickFirst([row.check_in_date, row.checkInDate, row.checkin_date]) || '').split('T')[0],
     check_out_date: String(pickFirst([row.check_out_date, row.checkOutDate, row.checkout_date]) || '').split('T')[0],
     created_at: row.created_at || row.createdAt || nowIso(),
+    property_id: toNumber(pickFirst([row.property_id, row.propertyId, row.enterprise_id])),
   };
+}
+
+function calendarSameTenant(entry: { room_type_id?: unknown; date?: unknown; property_id?: unknown }, roomTypeId: number, date: string, propertyId: number) {
+  return Number(entry.room_type_id) === Number(roomTypeId)
+    && String(entry.date) === dateKey(date)
+    && matchesPropertyId(entry.property_id, propertyId);
 }
 
 function dateKey(value: string | Date) {
@@ -583,11 +599,13 @@ export class RevenueRepository {
     return updated;
   }
 
-  async getActiveRules(roomTypeId?: number, channel?: string) {
-    return this.listRules({ is_active: true, roomTypeId, channel });
+  async getActiveRules(roomTypeId?: number, channel?: string, propertyId?: number) {
+    const tenantId = requireRevenuePropertyId(propertyId);
+    return this.listRules({ is_active: true, roomTypeId, channel, property_id: tenantId });
   }
 
-  async listRateCalendar(startDate: string, endDate: string, roomTypeId?: number) {
+  async listRateCalendar(startDate: string, endDate: string, roomTypeId: number | undefined, propertyId: number) {
+    const tenantId = requireRevenuePropertyId(propertyId);
     const table = await this.getCalendarTable();
     let rows: RateCalendarEntry[] = [];
 
@@ -603,17 +621,18 @@ export class RevenueRepository {
       const entryDate = entry.date;
       const inRange = (!start || entryDate >= start) && (!end || entryDate <= end);
       const matchesRoomType = roomTypeId === undefined || Number(entry.room_type_id) === Number(roomTypeId);
-      return inRange && matchesRoomType;
+      return inRange && matchesRoomType && matchesPropertyId(entry.property_id, tenantId);
     }).sort((left, right) => left.date.localeCompare(right.date));
   }
 
-  async getRateCalendar(startDate: string, endDate: string, roomTypeId?: number) {
-    return this.listRateCalendar(startDate, endDate, roomTypeId);
+  async getRateCalendar(startDate: string, endDate: string, roomTypeId: number | undefined, propertyId: number) {
+    return this.listRateCalendar(startDate, endDate, roomTypeId, propertyId);
   }
 
   async upsertRateEntry(data: Partial<RateCalendarEntry> & { room_type_id: number; date: string; base_price: number; calculated_price: number; final_price: number }) {
+    const tenantId = requireRevenuePropertyId(data.property_id);
     const existing = this.memory.calendar.find(
-      (entry) => Number(entry.room_type_id) === Number(data.room_type_id) && entry.date === dateKey(data.date)
+      (entry) => calendarSameTenant(entry, data.room_type_id, data.date, tenantId)
     );
 
     const entry: RateCalendarEntry = {
@@ -633,7 +652,7 @@ export class RevenueRepository {
       closed_to_arrival: data.closed_to_arrival,
       closed_to_departure: data.closed_to_departure,
       stop_sell: data.stop_sell,
-      property_id: data.property_id,
+      property_id: tenantId,
       updated_at: nowIso(),
     };
 
@@ -674,7 +693,7 @@ export class RevenueRepository {
     }
 
     const index = this.memory.calendar.findIndex(
-      (item) => Number(item.room_type_id) === Number(entry.room_type_id) && item.date === entry.date
+      (item) => calendarSameTenant(item, entry.room_type_id, entry.date, tenantId)
     );
     if (index >= 0) {
       this.memory.calendar[index] = entry;
@@ -693,9 +712,10 @@ export class RevenueRepository {
     return count;
   }
 
-  async overridePrice(roomTypeId: number, date: string, price: number) {
+  async overridePrice(roomTypeId: number, date: string, price: number, propertyId: number) {
+    const tenantId = requireRevenuePropertyId(propertyId);
     const existing = this.memory.calendar.find(
-      (entry) => Number(entry.room_type_id) === Number(roomTypeId) && entry.date === dateKey(date)
+      (entry) => calendarSameTenant(entry, roomTypeId, date, tenantId)
     );
     const basePrice = existing?.base_price ?? price;
     return this.upsertRateEntry({
@@ -713,14 +733,15 @@ export class RevenueRepository {
       stop_sell: existing?.stop_sell,
       closed_to_arrival: existing?.closed_to_arrival,
       closed_to_departure: existing?.closed_to_departure,
-      property_id: existing?.property_id,
+      property_id: tenantId,
       room_type_name: existing?.room_type_name,
     });
   }
 
-  async removeOverride(roomTypeId: number, date: string) {
+  async removeOverride(roomTypeId: number, date: string, propertyId: number) {
+    const tenantId = requireRevenuePropertyId(propertyId);
     const existing = this.memory.calendar.find(
-      (entry) => Number(entry.room_type_id) === Number(roomTypeId) && entry.date === dateKey(date)
+      (entry) => calendarSameTenant(entry, roomTypeId, date, tenantId)
     );
     if (!existing) {
       return this.upsertRateEntry({
@@ -731,6 +752,7 @@ export class RevenueRepository {
         manual_override: false,
         override_price: null,
         final_price: Number(process.env.DEFAULT_BASE_PRICE || 250),
+        property_id: tenantId,
       });
     }
     return this.upsertRateEntry({
@@ -748,12 +770,13 @@ export class RevenueRepository {
       stop_sell: existing.stop_sell,
       closed_to_arrival: existing.closed_to_arrival,
       closed_to_departure: existing.closed_to_departure,
-      property_id: existing.property_id,
+      property_id: tenantId,
       room_type_name: existing.room_type_name,
     });
   }
 
-  async getForecast(startDate: string, endDate: string) {
+  async getForecast(startDate: string, endDate: string, propertyId: number) {
+    const tenantId = requireRevenuePropertyId(propertyId);
     const table = await this.getForecastTable();
     let rows: DemandForecast[] = [];
 
@@ -765,14 +788,15 @@ export class RevenueRepository {
 
     const start = dateKey(startDate);
     const end = dateKey(endDate);
-    return rows.filter((entry) => (!start || entry.date >= start) && (!end || entry.date <= end)).sort((left, right) => left.date.localeCompare(right.date));
+    return rows.filter((entry) => (!start || entry.date >= start) && (!end || entry.date <= end) && matchesPropertyId(entry.property_id, tenantId)).sort((left, right) => left.date.localeCompare(right.date));
   }
 
   async saveForecast(entries: Array<Partial<DemandForecast> & { date: string; predicted_occupancy: number; predicted_demand: number; confidence: number; seasonality_factor: number; day_of_week_factor: number; trend_factor: number; generated_at?: string }>) {
     let count = 0;
     for (const entry of entries) {
+      const tenantId = requireRevenuePropertyId(entry.property_id);
       const existing = this.memory.forecast.find(
-        (item) => item.date === dateKey(entry.date) && Number(item.room_type_id || 0) === Number(entry.room_type_id || 0)
+        (item) => item.date === dateKey(entry.date) && Number(item.room_type_id || 0) === Number(entry.room_type_id || 0) && matchesPropertyId(item.property_id, tenantId)
       );
       const forecastEntry: DemandForecast = {
         id: existing?.id || this.memory.nextIds.forecast++,
@@ -786,7 +810,7 @@ export class RevenueRepository {
         day_of_week_factor: entry.day_of_week_factor,
         trend_factor: entry.trend_factor,
         events: entry.events || [],
-        property_id: entry.property_id,
+        property_id: tenantId,
         generated_at: entry.generated_at || nowIso(),
       };
 
@@ -818,7 +842,7 @@ export class RevenueRepository {
       }
 
       const index = this.memory.forecast.findIndex(
-        (item) => item.date === forecastEntry.date && Number(item.room_type_id || 0) === Number(forecastEntry.room_type_id || 0)
+        (item) => item.date === forecastEntry.date && Number(item.room_type_id || 0) === Number(forecastEntry.room_type_id || 0) && matchesPropertyId(item.property_id, tenantId)
       );
       if (index >= 0) {
         this.memory.forecast[index] = forecastEntry;
@@ -830,8 +854,8 @@ export class RevenueRepository {
     return count;
   }
 
-  async getLatestForecast(date: string) {
-    const forecasts = await this.getForecast(date, date);
+  async getLatestForecast(date: string, propertyId: number) {
+    const forecasts = await this.getForecast(date, date, propertyId);
     return forecasts[0] ? clone(forecasts[0]) : null;
   }
 
@@ -954,8 +978,9 @@ export class RevenueRepository {
     this.memory.competitorRates = this.memory.competitorRates.filter((rate) => Number(rate.id) !== Number(id));
   }
 
-  async getCompetitorRatesForDate(date: string) {
-    return this.listCompetitorRates({ date: dateKey(date) });
+  async getCompetitorRatesForDate(date: string, propertyId: number) {
+    const tenantId = requireRevenuePropertyId(propertyId);
+    return this.listCompetitorRates({ date: dateKey(date), property_id: tenantId });
   }
 
   async listRooms(filters?: { status?: string; floor?: number; property_id?: number; search?: string }) {
@@ -976,7 +1001,7 @@ export class RevenueRepository {
       rooms = rooms.filter((room) => Number(room.floor ?? 0) === Number(filters.floor));
     }
     if (filters?.property_id !== undefined) {
-      rooms = rooms.filter((room) => Number(room.property_id) === Number(filters.property_id));
+      rooms = rooms.filter((room) => matchesPropertyId(room.property_id, Number(filters.property_id)));
     }
     if (filters?.search) {
       const needle = filters.search.toLowerCase();
@@ -1450,13 +1475,16 @@ export class RevenueRepository {
     });
   }
 
-  async getBasePriceForRoomType(roomTypeId: number) {
-    const room = await this.getRoomById(roomTypeId);
+  async getBasePriceForRoomType(roomTypeId: number, propertyId: number) {
+    const tenantId = requireRevenuePropertyId(propertyId);
+    const rooms = await this.listRooms({ property_id: tenantId });
+    const room = rooms.find((entry) => Number(entry.id) === Number(roomTypeId)) || null;
     const roomTable = await this.getRoomsTable();
     if (roomTable) {
       try {
         const rows = await this.selectAll(roomTable);
-        const found = rows.find((item) => Number(pickFirst([item.id, item.room_id, item.accommodation_id])) === Number(roomTypeId));
+        const found = rows.find((item) => Number(pickFirst([item.id, item.room_id, item.accommodation_id])) === Number(roomTypeId)
+          && matchesPropertyId(pickFirst([item.property_id, item.propertyId, item.enterprise_id]), tenantId));
         const basePrice = toNumber(pickFirst([found?.base_price_per_night, found?.base_price, found?.price, found?.basePricePerNight]));
         if (basePrice !== undefined) {
           return basePrice;
@@ -1476,38 +1504,45 @@ export class RevenueRepository {
     return Number(process.env.DEFAULT_BASE_PRICE || 250);
   }
 
-  async getTotalRooms() {
-    const rooms = await this.listRooms();
-    if (rooms.length > 0) {
-      return rooms.length;
-    }
-    const table = await this.getRoomsTable();
-    if (table) {
-      try {
-        const rows = await this.selectAll(table);
-        return rows.length;
-      } catch {
-        return 0;
-      }
-    }
-    return 0;
+  async getTotalRooms(propertyId: number) {
+    const tenantId = requireRevenuePropertyId(propertyId);
+    const rooms = await this.listRooms({ property_id: tenantId });
+    return rooms.length;
   }
 
-  async getBookings() {
+  async getBookings(propertyId: number) {
+    const tenantId = requireRevenuePropertyId(propertyId);
     const table = await this.getBookingsTable();
+    let rows: BookingRow[] = [];
     if (table) {
       try {
-        const rows = await this.selectAll(table);
-        return rows.map(mapBookingRow);
+        rows = (await this.selectAll(table)).map(mapBookingRow);
       } catch {
-        return [];
+        rows = [];
       }
+    } else {
+      rows = clone(this.memory.bookings).map(mapBookingRow);
     }
-    return clone(this.memory.bookings);
+    return rows.filter((booking) => matchesPropertyId(booking.property_id, tenantId));
   }
 
-  async getOccupancyRate(date: string, roomTypeId?: number) {
-    const bookings = await this.getBookings();
+  /** Test/isolation seed. Production path still reads DB or memory via getBookings. */
+  async replaceMemoryBookings(rows: BookingRow[]) {
+    this.memory.bookings = clone(rows);
+  }
+
+  /** Test seed for rows that must remain unscoped (null property_id is not global). */
+  async appendMemoryCalendar(entry: RateCalendarEntry) {
+    this.memory.calendar.push(clone(entry));
+  }
+
+  async appendMemoryForecast(entry: DemandForecast) {
+    this.memory.forecast.push(clone(entry));
+  }
+
+  async getOccupancyRate(date: string, roomTypeId: number | undefined, propertyId: number) {
+    const tenantId = requireRevenuePropertyId(propertyId);
+    const bookings = await this.getBookings(tenantId);
     if (bookings.length === 0) {
       return 85;
     }
@@ -1527,21 +1562,22 @@ export class RevenueRepository {
         return Number(pickFirst([bookingAny.room_type_id, bookingAny.roomTypeId, bookingAny.accommodation_id])) === Number(roomTypeId);
       });
 
-    const totalRooms = Math.max(await this.getTotalRooms(), 1);
+    const totalRooms = Math.max(await this.getTotalRooms(tenantId), 1);
     return Math.min(100, Math.round((matchingBookings.length / totalRooms) * 100));
   }
 
-  async getOccupancyRange(startDate: string, endDate: string) {
+  async getOccupancyRange(startDate: string, endDate: string, propertyId: number) {
+    const tenantId = requireRevenuePropertyId(propertyId);
     const dates = dateRange(startDate, endDate);
     const result = [];
     for (const date of dates) {
-      result.push({ date, rate: await this.getOccupancyRate(date) });
+      result.push({ date, rate: await this.getOccupancyRate(date, undefined, tenantId) });
     }
     return result;
   }
 
-  async getRevenueRange(startDate: string, endDate: string) {
-    const bookings = await this.getBookings();
+  async getRevenueRange(startDate: string, endDate: string, propertyId: number) {
+    const bookings = await this.getBookings(propertyId);
     const dates = dateRange(startDate, endDate);
     return dates.map((date) => {
       const dailyRevenue = (bookings as any[])
@@ -1560,8 +1596,8 @@ export class RevenueRepository {
     });
   }
 
-  async getRoomsSold(startDate: string, endDate: string) {
-    const bookings = await this.getBookings();
+  async getRoomsSold(startDate: string, endDate: string, propertyId: number) {
+    const bookings = await this.getBookings(propertyId);
     const start = dateKey(startDate);
     const end = dateKey(endDate);
     return bookings.filter((booking) => {
@@ -1571,8 +1607,8 @@ export class RevenueRepository {
     }).length;
   }
 
-  async getBookingLeadTimes(startDate: string, endDate: string) {
-    const bookings = await this.getBookings();
+  async getBookingLeadTimes(startDate: string, endDate: string, propertyId: number) {
+    const bookings = await this.getBookings(propertyId);
     const start = dateKey(startDate);
     const end = dateKey(endDate);
     return bookings
@@ -1589,8 +1625,8 @@ export class RevenueRepository {
       });
   }
 
-  async getCancellationCount(startDate: string, endDate: string) {
-    const bookings = await this.getBookings();
+  async getCancellationCount(startDate: string, endDate: string, propertyId: number) {
+    const bookings = await this.getBookings(propertyId);
     const start = dateKey(startDate);
     const end = dateKey(endDate);
     return bookings.filter((booking) => {
@@ -1600,8 +1636,8 @@ export class RevenueRepository {
     }).length;
   }
 
-  async getAverageLengthOfStay(startDate: string, endDate: string) {
-    const bookings = await this.getBookings();
+  async getAverageLengthOfStay(startDate: string, endDate: string, propertyId: number) {
+    const bookings = await this.getBookings(propertyId);
     const start = dateKey(startDate);
     const end = dateKey(endDate);
     const stays = bookings
@@ -1624,8 +1660,8 @@ export class RevenueRepository {
     return stays.reduce((sum, stay) => sum + stay, 0) / stays.length;
   }
 
-  async getTotalRevenue(startDate: string, endDate: string) {
-    const bookings = await this.getBookings();
+  async getTotalRevenue(startDate: string, endDate: string, propertyId: number) {
+    const bookings = await this.getBookings(propertyId);
     const start = dateKey(startDate);
     const end = dateKey(endDate);
     return (bookings as any[])
@@ -1640,8 +1676,9 @@ export class RevenueRepository {
       }, 0);
   }
 
-  async getRevenueByRoomType(startDate: string, endDate: string) {
-    const bookings = await this.getBookings();
+  async getRevenueByRoomType(startDate: string, endDate: string, propertyId: number) {
+    const tenantId = requireRevenuePropertyId(propertyId);
+    const bookings = await this.getBookings(tenantId);
     const start = dateKey(startDate);
     const end = dateKey(endDate);
     const grouped = new Map<string, { roomType: string; revenue: number; bookings: number }>();
@@ -1656,7 +1693,7 @@ export class RevenueRepository {
       entry.bookings += 1;
       grouped.set(roomType, entry);
     }
-    const totalRooms = Math.max(await this.getTotalRooms(), 1);
+    const totalRooms = Math.max(await this.getTotalRooms(tenantId), 1);
     return Array.from(grouped.values()).map((entry) => ({
       roomType: entry.roomType,
       revenue: entry.revenue,
@@ -1666,8 +1703,8 @@ export class RevenueRepository {
     }));
   }
 
-  async getRevenueByChannel(startDate: string, endDate: string) {
-    const bookings = await this.getBookings();
+  async getRevenueByChannel(startDate: string, endDate: string, propertyId: number) {
+    const bookings = await this.getBookings(propertyId);
     const start = dateKey(startDate);
     const end = dateKey(endDate);
     const grouped = new Map<string, { channel: string; revenue: number; bookings: number; commission: number }>();
@@ -1693,8 +1730,8 @@ export class RevenueRepository {
     }));
   }
 
-  async getBookingsRangeSummary(startDate: string, endDate: string) {
-    const bookings = await this.getBookings();
+  async getBookingsRangeSummary(startDate: string, endDate: string, propertyId: number) {
+    const bookings = await this.getBookings(propertyId);
     const start = dateKey(startDate);
     const end = dateKey(endDate);
     return bookings.filter((booking) => {

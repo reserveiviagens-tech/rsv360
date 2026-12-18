@@ -1,4 +1,4 @@
-import { revenueRepository } from '../db/revenue.repository';
+import { revenueRepository, requireRevenuePropertyId } from '../db/revenue.repository';
 
 function dateOnly(value: string | Date) {
   return new Date(value).toISOString().split('T')[0];
@@ -24,8 +24,9 @@ function daysInRange(startDate: string, endDate: string) {
 }
 
 export class ForecastService {
-  async getSeasonalityFactors() {
-    const bookings = await revenueRepository.getBookings();
+  async getSeasonalityFactors(propertyId: number) {
+    const tenantId = requireRevenuePropertyId(propertyId);
+    const bookings = await revenueRepository.getBookings(tenantId);
     if (!bookings.length) {
       return [0.85, 0.9, 0.95, 0.88, 0.8, 0.75, 1.2, 0.85, 0.82, 0.9, 0.95, 1.35];
     }
@@ -45,8 +46,9 @@ export class ForecastService {
     });
   }
 
-  async getDayOfWeekFactors() {
-    const bookings = await revenueRepository.getBookings();
+  async getDayOfWeekFactors(propertyId: number) {
+    const tenantId = requireRevenuePropertyId(propertyId);
+    const bookings = await revenueRepository.getBookings(tenantId);
     if (!bookings.length) {
       return [0.9, 0.75, 0.72, 0.78, 0.85, 1.2, 1.25];
     }
@@ -67,18 +69,19 @@ export class ForecastService {
     });
   }
 
-  async generateForecast(startDate: string, endDate: string) {
-    const bookings = await revenueRepository.getBookings();
-    const seasonality = await this.getSeasonalityFactors();
-    const dayFactors = await this.getDayOfWeekFactors();
+  async generateForecast(startDate: string, endDate: string, propertyId: number) {
+    const tenantId = requireRevenuePropertyId(propertyId);
+    const bookings = await revenueRepository.getBookings(tenantId);
+    const seasonality = await this.getSeasonalityFactors(tenantId);
+    const dayFactors = await this.getDayOfWeekFactors(tenantId);
     const dates = daysInRange(startDate, endDate);
     const generated = [];
-    const totalRooms = Math.max(await revenueRepository.getTotalRooms(), 1);
+    const totalRooms = Math.max(await revenueRepository.getTotalRooms(tenantId), 1);
     const confidence = bookings.length > 730 ? 0.85 : bookings.length > 365 ? 0.7 : bookings.length > 0 ? 0.5 : 0.3;
 
     for (const date of dates) {
       const historicalOccupancy = bookings.length
-        ? await revenueRepository.getOccupancyRate(date)
+        ? await revenueRepository.getOccupancyRate(date, undefined, tenantId)
         : 50;
       const seasonalityFactor = seasonality[monthIndex(date)] || 1;
       const dayOfWeekFactor = dayFactors[dayOfWeek(date)] || 1;
@@ -94,6 +97,7 @@ export class ForecastService {
         seasonality_factor: seasonalityFactor,
         day_of_week_factor: dayOfWeekFactor,
         trend_factor: trendFactor,
+        property_id: tenantId,
         generated_at: new Date().toISOString(),
       });
     }
@@ -106,12 +110,13 @@ export class ForecastService {
     };
   }
 
-  async getForecast(startDate: string, endDate: string) {
-    return revenueRepository.getForecast(startDate, endDate);
+  async getForecast(startDate: string, endDate: string, propertyId: number) {
+    return revenueRepository.getForecast(startDate, endDate, requireRevenuePropertyId(propertyId));
   }
 
-  async getBookingPace(targetDate: string) {
-    const bookings = await revenueRepository.getBookings();
+  async getBookingPace(targetDate: string, propertyId: number) {
+    const tenantId = requireRevenuePropertyId(propertyId);
+    const bookings = await revenueRepository.getBookings(tenantId);
     const target = dateOnly(targetDate);
     const currentPace = bookings.filter((booking) => {
       const bookingAny = booking as any;

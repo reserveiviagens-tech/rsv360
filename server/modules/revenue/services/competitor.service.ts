@@ -1,4 +1,4 @@
-import { revenueRepository } from '../db/revenue.repository';
+import { revenueRepository, requireRevenuePropertyId } from '../db/revenue.repository';
 import { pricingEngineService } from './pricing-engine.service';
 
 function dateOnly(value: string | Date) {
@@ -40,8 +40,8 @@ export class CompetitorService {
     await revenueRepository.deleteCompetitorRate(id);
   }
 
-  async getCompetitorRatesForDate(date: string) {
-    return revenueRepository.getCompetitorRatesForDate(date);
+  async getCompetitorRatesForDate(date: string, propertyId: number) {
+    return revenueRepository.getCompetitorRatesForDate(date, propertyId);
   }
 
   async bulkImport(entries: Array<{ competitor_name: string; date: string; price: number; currency?: string; source?: 'manual' | 'scraping' | 'api'; room_type_equivalent?: string; notes?: string; url?: string; property_id?: number }>) {
@@ -53,7 +53,8 @@ export class CompetitorService {
     return { imported };
   }
 
-  async getComparisonReport(startDate: string, endDate: string, roomTypeId = 1) {
+  async getComparisonReport(startDate: string, endDate: string, roomTypeId = 1, propertyId?: number) {
+    const tenantId = requireRevenuePropertyId(propertyId);
     const dates = daysInRange(startDate, endDate);
     const myPrices: number[] = [];
     const competitorAvgs: number[] = [];
@@ -61,8 +62,8 @@ export class CompetitorService {
     const underpriced: Array<{ date: string; mine: number; competitors: number }> = [];
 
     for (const date of dates) {
-      const myPrice = (await pricingEngineService.calculateDynamicPrice(roomTypeId, date)).calculatedPrice;
-      const competitorRates = await revenueRepository.getCompetitorRatesForDate(date);
+      const myPrice = (await pricingEngineService.calculateDynamicPrice(roomTypeId, date, { propertyId: tenantId })).calculatedPrice;
+      const competitorRates = await revenueRepository.getCompetitorRatesForDate(date, tenantId);
       const competitorAvg = competitorRates.length
         ? competitorRates.reduce((sum, rate) => sum + Number(rate.price || 0), 0) / competitorRates.length
         : myPrice;

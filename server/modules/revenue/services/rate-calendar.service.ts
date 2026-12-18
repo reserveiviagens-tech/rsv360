@@ -1,4 +1,4 @@
-import { revenueRepository } from '../db/revenue.repository';
+import { revenueRepository, requireRevenuePropertyId } from '../db/revenue.repository';
 import { pricingEngineService } from './pricing-engine.service';
 
 function dateOnly(value: string | Date) {
@@ -17,12 +17,14 @@ function daysInRange(startDate: string, endDate: string) {
 }
 
 export class RateCalendarService {
-  async generateRateCalendar(startDate: string, endDate: string, roomTypeId?: number) {
+  async generateRateCalendar(startDate: string, endDate: string, roomTypeId: number | undefined, propertyId: number) {
+    const tenantId = requireRevenuePropertyId(propertyId);
     const dates = daysInRange(startDate, endDate);
     const entries = [];
     for (const date of dates) {
       const calculated = await pricingEngineService.calculateDynamicPrice(roomTypeId || 1, date, {
-        basePrice: roomTypeId ? await revenueRepository.getBasePriceForRoomType(roomTypeId) : undefined,
+        basePrice: roomTypeId ? await revenueRepository.getBasePriceForRoomType(roomTypeId, tenantId) : undefined,
+        propertyId: tenantId,
       });
       const entry = await revenueRepository.upsertRateEntry({
         room_type_id: roomTypeId || 1,
@@ -33,6 +35,7 @@ export class RateCalendarService {
         final_price: calculated.calculatedPrice,
         applied_rules: calculated.appliedRules,
         occupancy_rate: calculated.occupancyRate,
+        property_id: tenantId,
       });
       entries.push(entry);
     }
@@ -47,36 +50,39 @@ export class RateCalendarService {
     };
   }
 
-  async getRateCalendar(startDate: string, endDate: string, roomTypeId?: number) {
-    const entries = await revenueRepository.getRateCalendar(startDate, endDate, roomTypeId);
+  async getRateCalendar(startDate: string, endDate: string, roomTypeId: number | undefined, propertyId: number) {
+    const tenantId = requireRevenuePropertyId(propertyId);
+    const entries = await revenueRepository.getRateCalendar(startDate, endDate, roomTypeId, tenantId);
     if (entries.length > 0) {
       return entries;
     }
-    await this.generateRateCalendar(startDate, endDate, roomTypeId);
-    return revenueRepository.getRateCalendar(startDate, endDate, roomTypeId);
+    await this.generateRateCalendar(startDate, endDate, roomTypeId, tenantId);
+    return revenueRepository.getRateCalendar(startDate, endDate, roomTypeId, tenantId);
   }
 
-  async overridePrice(roomTypeId: number, date: string, price: number) {
-    return revenueRepository.overridePrice(roomTypeId, date, price);
+  async overridePrice(roomTypeId: number, date: string, price: number, propertyId: number) {
+    return revenueRepository.overridePrice(roomTypeId, date, price, requireRevenuePropertyId(propertyId));
   }
 
-  async removeOverride(roomTypeId: number, date: string) {
-    return revenueRepository.removeOverride(roomTypeId, date);
+  async removeOverride(roomTypeId: number, date: string, propertyId: number) {
+    return revenueRepository.removeOverride(roomTypeId, date, requireRevenuePropertyId(propertyId));
   }
 
-  async bulkOverridePrices(updates: Array<{ roomTypeId: number; date: string; price: number }>) {
+  async bulkOverridePrices(updates: Array<{ roomTypeId: number; date: string; price: number }>, propertyId: number) {
+    const tenantId = requireRevenuePropertyId(propertyId);
     let updated = 0;
     for (const update of updates) {
-      await this.overridePrice(update.roomTypeId, update.date, update.price);
+      await this.overridePrice(update.roomTypeId, update.date, update.price, tenantId);
       updated += 1;
     }
     return { updated };
   }
 
-  async getCalendarSummary(month: number, year: number, roomTypeId?: number) {
+  async getCalendarSummary(month: number, year: number, roomTypeId: number | undefined, propertyId: number) {
+    const tenantId = requireRevenuePropertyId(propertyId);
     const startDate = new Date(Date.UTC(year, month - 1, 1)).toISOString().split('T')[0];
     const endDate = new Date(Date.UTC(year, month, 0)).toISOString().split('T')[0];
-    const entries = await this.getRateCalendar(startDate, endDate, roomTypeId);
+    const entries = await this.getRateCalendar(startDate, endDate, roomTypeId, tenantId);
     const prices = entries.map((entry: any) => Number(entry.final_price || 0));
     const overrides = entries.filter((entry: any) => entry.manual_override).length;
     const occupancyValues = entries.map((entry: any) => Number(entry.occupancy_rate || 0)).filter((value) => value > 0);
