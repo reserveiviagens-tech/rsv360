@@ -41,20 +41,26 @@ async function createApp() {
   app.use(express.json());
   app.use(express.urlencoded({ extended: false }));
 
-  let tenantMiddleware = (req, _res, next) => {
-    req.propertyId = 1;
-    next();
-  };
-
+  // Aditivo A1: Multi-property is mandatory for /api property scope — no fictitious propertyId=1.
+  let tenantMiddleware;
   try {
     const multiPropertyModule = require('../server/modules/multi-property');
     const loaded = await multiPropertyModule.registerMultiPropertyModule(app);
-    tenantMiddleware = loaded.tenantMiddleware || tenantMiddleware;
+    if (!loaded || typeof loaded.tenantMiddleware !== 'function') {
+      throw new Error('Multi-property tenantMiddleware missing after register');
+    }
+    tenantMiddleware = loaded.tenantMiddleware;
     console.log('[BOOT] Multi-property module loaded');
   } catch (err) {
-    console.warn('[BOOT] Multi-property module failed:', err.message);
+    const message = err && err.message ? err.message : String(err);
+    console.error('[BOOT] Multi-property module failed (fail-closed):', message);
+    throw err instanceof Error ? err : new Error(message);
   }
 
+  // Aditivo A1: JWT (optional) before tenant so req.user.id is available for C36-ID-04.
+  // DPoP is idempotent per request via WeakMap in auth.middleware (no double validation).
+  const { optionalJwt } = require('../server/middleware/auth.middleware');
+  app.use('/api', optionalJwt);
   app.use('/api', tenantMiddleware);
   const { enterpriseContextMiddleware } = require('./src/middleware/enterprise-context');
   app.use('/api/v1', enterpriseContextMiddleware);
