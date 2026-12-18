@@ -49,7 +49,7 @@ function requireActorId(req: import('express').Request, res: import('express').R
  * B3 — property membership from `property_users` (via validateUserAccess / getUserAccess).
  *
  * Authority layers (documented):
- * - JWT `requireRole('admin'|'manager')` on the router = platform gate only.
+ * - D2: JWT authenticates `req.user.id` only; platform role does not authorize property ops.
  * - `property_users.role` = property-scoped authority (this helper).
  * - WS-15 `requirePropertyManager` = complementary enterprise membership when flag ON.
  */
