@@ -2,7 +2,8 @@ import type { NextFunction, Request, Response } from 'express';
 
 const { extractBearerToken, verifyAccessToken } = require('../../backend/src/api/v1/auth/jwt-verify');
 const { getJwtSecret } = require('@rsv360/shared');
-const { enforceDpopIfEnabled } = require('../../backend/src/api/v1/auth/dpop.service');
+/** Keep module ref (not destructured) so tests can spy enforceDpopIfEnabled without double-bind. */
+const dpopService = require('../../backend/src/api/v1/auth/dpop.service');
 const { normalizeEnterpriseClaim } = require('../modules/multi-property/context/enterprise-claim');
 
 /**
@@ -17,60 +18,93 @@ function declaredEnterpriseId(payload: { enterpriseId?: unknown }): string | und
   return declared ? declared.key : undefined;
 }
 
-/** Valida Bearer JWT (API v1) e popula req.user. PR-10c-a1: DPoP when flag ON + cnf.jkt. */
-export async function authenticateJwt(req: Request, res: Response, next: NextFunction) {
+type AuthenticatedUser = {
+  id: number;
+  email?: string;
+  name?: string;
+  role?: string;
+  enterpriseId?: string;
+};
+
+/**
+ * Aditivo A1 — per-request auth cache (not a JWT cache).
+ * Ensures optionalJwt + authenticateJwt do not double-run DPoP on the same Request.
+ * Never treats a pre-filled req.user as proof of authentication.
+ */
+const requestAuthCache = new WeakMap<object, AuthenticatedUser>();
+
+function restoreUser(req: Request, user: AuthenticatedUser): void {
+  req.user = {
+    id: user.id,
+    email: user.email,
+    name: user.name,
+    role: user.role,
+    enterpriseId: user.enterpriseId,
+  };
+}
+
+type ResolveOk = { ok: true; cached: boolean };
+type ResolveFail = { ok: false; status: number; error: string };
+
+async function resolveAccessToken(
+  req: Request,
+  options: { required: boolean },
+): Promise<ResolveOk | ResolveFail> {
+  const cached = requestAuthCache.get(req);
+  if (cached) {
+    restoreUser(req, cached);
+    return { ok: true, cached: true };
+  }
+
   const token = extractBearerToken(req);
   if (!token) {
-    return res.status(401).json({ success: false, error: 'Token ausente' });
+    if (options.required) {
+      return { ok: false, status: 401, error: 'Token ausente' };
+    }
+    return { ok: true, cached: false };
   }
 
   const payload = verifyAccessToken(token, getJwtSecret());
   if (!payload || payload.userId == null) {
-    return res.status(401).json({ success: false, error: 'Token inválido ou expirado' });
+    return { ok: false, status: 401, error: 'Token inválido ou expirado' };
   }
 
-  const dpop = await enforceDpopIfEnabled(req, token, payload);
+  const dpop = await dpopService.enforceDpopIfEnabled(req, token, payload);
   if (!dpop.ok) {
-    return res.status(401).json({ success: false, error: 'DPoP inválido ou ausente' });
+    return { ok: false, status: 401, error: 'DPoP inválido ou ausente' };
   }
 
   const id = Number(payload.userId);
   if (!Number.isFinite(id)) {
-    return res.status(401).json({ success: false, error: 'Token inválido ou expirado' });
+    return { ok: false, status: 401, error: 'Token inválido ou expirado' };
   }
 
-  req.user = {
+  const user: AuthenticatedUser = {
     id,
     email: payload.email,
     name: payload.name,
     role: payload.role,
     enterpriseId: declaredEnterpriseId(payload),
   };
+  requestAuthCache.set(req, user);
+  restoreUser(req, user);
+  return { ok: true, cached: false };
+}
+
+/** Valida Bearer JWT (API v1) e popula req.user. PR-10c-a1: DPoP when flag ON + cnf.jkt. */
+export async function authenticateJwt(req: Request, res: Response, next: NextFunction) {
+  const result = await resolveAccessToken(req, { required: true });
+  if (!result.ok) {
+    return res.status(result.status).json({ success: false, error: result.error });
+  }
   return next();
 }
 
 /** Autenticação opcional — não falha se token ausente. */
 export async function optionalJwt(req: Request, res: Response, next: NextFunction) {
-  const token = extractBearerToken(req);
-  if (token) {
-    const payload = verifyAccessToken(token, getJwtSecret());
-    if (payload?.userId != null) {
-      const dpop = await enforceDpopIfEnabled(req, token, payload);
-      if (!dpop.ok) {
-        return res.status(401).json({ success: false, error: 'DPoP inválido ou ausente' });
-      }
-      const id = Number(payload.userId);
-      if (!Number.isFinite(id)) {
-        return res.status(401).json({ success: false, error: 'Token inválido ou expirado' });
-      }
-      req.user = {
-        id,
-        email: payload.email,
-        name: payload.name,
-        role: payload.role,
-        enterpriseId: declaredEnterpriseId(payload),
-      };
-    }
+  const result = await resolveAccessToken(req, { required: false });
+  if (!result.ok) {
+    return res.status(result.status).json({ success: false, error: result.error });
   }
   return next();
 }
