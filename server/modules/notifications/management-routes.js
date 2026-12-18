@@ -6,6 +6,7 @@ const { authenticateJwt } = require('../../middleware/auth.middleware');
 const catalog = require('./notification-events.catalog');
 const repo = require('./notification.repository');
 const dispatch = require('./notification-dispatch.service');
+const { requireRequestPropertyScope } = require('./property-scope');
 
 const router = express.Router();
 
@@ -112,6 +113,8 @@ router.post('/', ...adminAuth, async (req, res) => {
     if (!title || !message) {
       return res.status(400).json({ success: false, error: 'title e message são obrigatórios' });
     }
+    const propertyId = requireRequestPropertyScope(req, res);
+    if (propertyId === null) return;
     const id = draftSeq++;
     const row = {
       id,
@@ -134,7 +137,7 @@ router.post('/', ...adminAuth, async (req, res) => {
     if (!is_scheduled && channel && channel !== 'in_app') {
       await dispatch.sendChannelTest({
         channel,
-        propertyId: req.propertyId || 1,
+        propertyId,
         recipient: { email: recipient, phone: recipient },
         actorUserId: req.user?.id,
       });
@@ -144,7 +147,7 @@ router.post('/', ...adminAuth, async (req, res) => {
         userId: recipient ? String(recipient) : String(req.user?.id),
         payload: { title, body: message, category },
         channels: ['in_app'],
-        propertyId: req.propertyId || 1,
+        propertyId,
       });
     }
 
@@ -190,11 +193,13 @@ router.post('/:id/send', ...adminAuth, async (req, res) => {
   if (!existing) {
     return res.status(404).json({ success: false, error: 'Notificação não encontrada' });
   }
+  const propertyId = requireRequestPropertyScope(req, res);
+  if (propertyId === null) return;
   await dispatch.dispatchNotification({
     eventKey: 'marketing.campaign',
     payload: { title: existing.title, body: existing.message },
     channels: [existing.channel === 'in_app' ? 'in_app' : existing.channel],
-    propertyId: req.propertyId || 1,
+    propertyId,
   });
   existing.status = 'read';
   existing.sent_at = new Date().toISOString();
@@ -238,15 +243,13 @@ router.get('/metrics/prometheus', ...adminAuth, (_req, res) => {
 
 router.get('/config/audit', ...adminAuth, async (req, res) => {
   try {
-    const items = await repo.listConfigAudit(propertyIdFromReq(req), 50);
+    const propertyId = requireRequestPropertyScope(req, res);
+    if (propertyId === null) return;
+    const items = await repo.listConfigAudit(propertyId, 50);
     res.json({ success: true, data: items });
   } catch (err) {
     res.status(500).json({ success: false, error: err instanceof Error ? err.message : 'Erro' });
   }
 });
-
-function propertyIdFromReq(req) {
-  return req.propertyId || req.user?.propertyId || 1;
-}
 
 module.exports = router;

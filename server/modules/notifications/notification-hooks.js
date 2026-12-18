@@ -28,13 +28,13 @@ function notifyAuctionBidPlaced({ auction, bid, user, customerEmail, customerPho
       name: payload.customerName,
     },
     payload,
-    propertyId: auction?.property_id || 1,
+    propertyId: auction?.property_id,
   });
   safeDispatch({
     eventKey: 'ops.auction.new_bid',
     audience: 'operator',
     payload,
-    propertyId: auction?.property_id || 1,
+    propertyId: auction?.property_id,
   });
 }
 
@@ -48,7 +48,7 @@ function notifyAuctionOutbid({ auction, userId, recipient, previousAmount }) {
       auctionTitle: auction?.title,
       previousAmount,
     },
-    propertyId: auction?.property_id || 1,
+    propertyId: auction?.property_id,
   });
 }
 
@@ -62,7 +62,7 @@ function notifyAuctionWon({ auction, userId, recipient, amount }) {
       auctionTitle: auction?.title,
       amount,
     },
-    propertyId: auction?.property_id || 1,
+    propertyId: auction?.property_id,
   });
 }
 
@@ -76,7 +76,7 @@ function notifyAuctionPaymentDue({ auction, userId, recipient, dueAt }) {
       auctionTitle: auction?.title,
       paymentDueAt: dueAt,
     },
-    propertyId: auction?.property_id || 1,
+    propertyId: auction?.property_id,
   });
 }
 
