@@ -70,7 +70,8 @@ export class PricingRulesService {
       throw new Error(validation.errors.join('; '));
     }
 
-    const rules = await this.listRules();
+    const tenantFilter = data.property_id != null ? { property_id: Number(data.property_id) } : undefined;
+    const rules = await this.listRules(tenantFilter);
     const priority = data.priority ?? (rules.length ? Math.max(...rules.map((rule) => rule.priority)) + 1 : 1);
     return revenueRepository.createRule({
       ...clone(data),
@@ -79,9 +80,9 @@ export class PricingRulesService {
     });
   }
 
-  async updateRule(id: number, updates: RuleInput) {
+  async updateRule(id: number, updates: RuleInput, propertyId: number) {
     const existing = await this.getRuleById(id);
-    if (!existing) return null;
+    if (!existing || existing.property_id == null || Number(existing.property_id) !== Number(propertyId)) return null;
     const merged = {
       ...existing,
       ...clone(updates),
@@ -91,21 +92,23 @@ export class PricingRulesService {
     if (!validation.valid) {
       throw new Error(validation.errors.join('; '));
     }
-    return revenueRepository.updateRule(id, updates);
+    return revenueRepository.updateRule(id, updates, propertyId);
   }
 
-  async deleteRule(id: number) {
-    await revenueRepository.deleteRule(id);
-    const remaining = await this.listRules();
-    await revenueRepository.reorderRules(remaining.map((rule) => rule.id));
+  async deleteRule(id: number, propertyId: number) {
+    const deleted = await revenueRepository.deleteRule(id, propertyId);
+    if (!deleted) return false;
+    const remaining = await this.listRules({ property_id: propertyId });
+    await revenueRepository.reorderRules(remaining.map((rule) => rule.id), propertyId);
+    return true;
   }
 
-  async reorderRules(ruleIds: number[]) {
-    await revenueRepository.reorderRules(ruleIds);
+  async reorderRules(ruleIds: number[], propertyId: number) {
+    return revenueRepository.reorderRules(ruleIds, propertyId);
   }
 
-  async toggleRule(id: number, isActive: boolean) {
-    return revenueRepository.toggleRule(id, isActive);
+  async toggleRule(id: number, isActive: boolean, propertyId: number) {
+    return revenueRepository.toggleRule(id, isActive, propertyId);
   }
 
   async getActiveRules(roomTypeId?: number, channel?: string, propertyId?: number) {

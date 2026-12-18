@@ -67,6 +67,7 @@ export const PricingRuleToggleSchema = z
   .object({
     isActive: z.boolean().optional(),
     is_active: z.boolean().optional(),
+    property_id: z.coerce.number().int().positive().optional(),
   })
   .strict();
 
@@ -74,6 +75,7 @@ export const PricingRuleReorderSchema = z
   .object({
     ruleIds: z.array(z.coerce.number().int().positive()).optional(),
     rule_ids: z.array(z.coerce.number().int().positive()).optional(),
+    property_id: z.coerce.number().int().positive().optional(),
   })
   .strict()
   .refine((d) => (d.ruleIds?.length ?? 0) > 0 || (d.rule_ids?.length ?? 0) > 0, {
@@ -105,6 +107,7 @@ export const CompetitorRateUpdateSchema = CompetitorRateWriteSchema;
 export const CompetitorBulkSchema = z
   .object({
     entries: z.array(CompetitorRateCreateSchema).min(1),
+    property_id: z.coerce.number().int().positive().optional(),
   })
   .strict();
 

@@ -50,7 +50,7 @@ async function run() {
     { competitor_name: 'Hotel A', date: '2026-02-14', price: 220, currency: 'BRL', source: 'manual', property_id: SMOKE_PROPERTY_ID },
     { competitor_name: 'Hotel B', date: '2026-02-14', price: 240, currency: 'BRL', source: 'manual', property_id: SMOKE_PROPERTY_ID },
     { competitor_name: 'Hotel C', date: '2026-02-14', price: 260, currency: 'BRL', source: 'manual', property_id: SMOKE_PROPERTY_ID },
-  ]);
+  ], SMOKE_PROPERTY_ID);
   const comparison = await competitorService.getComparisonReport('2026-02-14', '2026-02-14', 1, SMOKE_PROPERTY_ID);
 
   const calendarSummary = await rateCalendarService.generateRateCalendar('2026-02-14', '2026-02-20', 1, SMOKE_PROPERTY_ID);

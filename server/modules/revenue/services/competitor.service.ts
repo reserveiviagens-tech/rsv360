@@ -32,22 +32,22 @@ export class CompetitorService {
     return revenueRepository.createCompetitorRate(data);
   }
 
-  async updateCompetitorRate(id: number, updates: any) {
-    return revenueRepository.updateCompetitorRate(id, updates);
+  async updateCompetitorRate(id: number, updates: any, propertyId: number) {
+    return revenueRepository.updateCompetitorRate(id, updates, propertyId);
   }
 
-  async deleteCompetitorRate(id: number) {
-    await revenueRepository.deleteCompetitorRate(id);
+  async deleteCompetitorRate(id: number, propertyId: number) {
+    return revenueRepository.deleteCompetitorRate(id, propertyId);
   }
 
   async getCompetitorRatesForDate(date: string, propertyId: number) {
     return revenueRepository.getCompetitorRatesForDate(date, propertyId);
   }
 
-  async bulkImport(entries: Array<{ competitor_name: string; date: string; price: number; currency?: string; source?: 'manual' | 'scraping' | 'api'; room_type_equivalent?: string; notes?: string; url?: string; property_id?: number }>) {
+  async bulkImport(entries: Array<{ competitor_name: string; date: string; price: number; currency?: string; source?: 'manual' | 'scraping' | 'api'; room_type_equivalent?: string; notes?: string; url?: string; property_id?: number }>, propertyId: number) {
     let imported = 0;
     for (const entry of entries) {
-      await this.createCompetitorRate(entry);
+      await this.createCompetitorRate({ ...entry, property_id: propertyId });
       imported += 1;
     }
     return { imported };
