@@ -6,7 +6,7 @@ export class GuestProfileService {
   async update(id: number, data: any) { return crmRepository.updateProfile(id, data); }
   async delete(id: number) { return crmRepository.deleteProfile(id); }
   async list(filters: any, page?: number, limit?: number) { return crmRepository.listProfiles(filters, page, limit); }
-  async search(query: string, limit = 20) { return crmRepository.searchProfiles(query, limit); }
+  async search(query: string, limit = 20, propertyId?: number) { return crmRepository.searchProfiles(query, limit, propertyId); }
   async mergeProfiles(keepId: number, mergeId: number) { return crmRepository.mergeProfiles(keepId, mergeId); }
   async getTimeline(guestId: number) { return crmRepository.getGuestTimeline(guestId); }
   async updateLifecycle(guestId: number) { return crmRepository.updateLifecycleStage(guestId); }

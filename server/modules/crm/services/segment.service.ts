@@ -9,7 +9,7 @@ export class SegmentService {
   async get(id: number) { return crmRepository.getSegment(id); }
   async update(id: number, data: any) { return crmRepository.updateSegment(id, data); }
   async delete(id: number) { return crmRepository.deleteSegment(id); }
-  async list(userId: number) { return crmRepository.listSegments(userId); }
+  async list(userId: number, propertyId?: number) { return crmRepository.listSegments(userId, propertyId); }
 
   async preview(filter: any) {
     const count = await crmRepository.calculateSegmentCount(filter);
