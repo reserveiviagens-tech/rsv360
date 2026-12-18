@@ -16,10 +16,17 @@ function badRequest(res: import('express').Response, error: unknown) {
   return badRequestShared(res, error, { successEnvelope: true });
 }
 
+function tenantPropertyId(req: { propertyId?: unknown }): number {
+  return Number(req.propertyId);
+}
+
 router.post('/calculate', async (req, res) => {
   try {
-    const { roomTypeId, date, ...options } = EngineCalculateSchema.parse(req.body);
-    const result = await pricingEngineService.calculateDynamicPrice(roomTypeId, date, options);
+    const { roomTypeId, date, property_id: _ignored, ...options } = EngineCalculateSchema.parse(req.body);
+    const result = await pricingEngineService.calculateDynamicPrice(roomTypeId, date, {
+      ...options,
+      propertyId: tenantPropertyId(req),
+    });
     res.json({ success: true, data: result });
   } catch (error) {
     return badRequest(res, error);
@@ -28,8 +35,11 @@ router.post('/calculate', async (req, res) => {
 
 router.post('/calculate-stay', async (req, res) => {
   try {
-    const { roomTypeId, checkIn, checkOut, ...options } = EngineCalculateStaySchema.parse(req.body);
-    const result = await pricingEngineService.calculateStayPrice(roomTypeId, checkIn, checkOut, options);
+    const { roomTypeId, checkIn, checkOut, property_id: _ignored, ...options } = EngineCalculateStaySchema.parse(req.body);
+    const result = await pricingEngineService.calculateStayPrice(roomTypeId, checkIn, checkOut, {
+      ...options,
+      propertyId: tenantPropertyId(req),
+    });
     res.json({ success: true, data: result });
   } catch (error) {
     return badRequest(res, error);
@@ -39,7 +49,7 @@ router.post('/calculate-stay', async (req, res) => {
 router.post('/optimal-price', async (req, res) => {
   try {
     const { roomTypeId, date } = EngineOptimalSchema.parse(req.body);
-    const result = await pricingEngineService.getOptimalPrice(roomTypeId, date);
+    const result = await pricingEngineService.getOptimalPrice(roomTypeId, date, tenantPropertyId(req));
     res.json({ success: true, data: result });
   } catch (error) {
     return badRequest(res, error);
@@ -53,6 +63,7 @@ router.post('/simulate', async (req, res) => {
       roomTypeId,
       date,
       (rules || []) as PricingRule[],
+      tenantPropertyId(req),
     );
     res.json({ success: true, data: result });
   } catch (error) {

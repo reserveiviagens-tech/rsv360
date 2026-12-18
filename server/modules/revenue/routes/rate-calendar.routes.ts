@@ -15,11 +15,15 @@ function badRequest(res: import('express').Response, error: unknown) {
   return badRequestShared(res, error, { successEnvelope: true });
 }
 
+function tenantPropertyId(req: { propertyId?: unknown }): number {
+  return Number(req.propertyId);
+}
+
 router.get('/', async (req, res) => {
   const start = String(req.query.start || req.query.startDate || '');
   const end = String(req.query.end || req.query.endDate || '');
   const roomTypeId = req.query.roomTypeId ? Number(req.query.roomTypeId) : undefined;
-  const entries = await rateCalendarService.getRateCalendar(start, end, roomTypeId);
+  const entries = await rateCalendarService.getRateCalendar(start, end, roomTypeId, tenantPropertyId(req));
   res.json({ success: true, data: entries });
 });
 
@@ -30,6 +34,7 @@ router.post('/generate', async (req, res) => {
       String(body.startDate || body.start),
       String(body.endDate || body.end),
       body.roomTypeId,
+      tenantPropertyId(req),
     );
     res.json({ success: true, data: result });
   } catch (error) {
@@ -45,6 +50,7 @@ router.get('/summary', async (req, res) => {
     month,
     year,
     req.query.roomTypeId ? Number(req.query.roomTypeId) : undefined,
+    tenantPropertyId(req),
   );
   res.json({ success: true, data: result });
 });
@@ -52,7 +58,7 @@ router.get('/summary', async (req, res) => {
 router.put('/override', async (req, res) => {
   try {
     const body = RateOverrideSchema.parse(req.body);
-    const result = await rateCalendarService.overridePrice(body.roomTypeId, body.date, body.price);
+    const result = await rateCalendarService.overridePrice(body.roomTypeId, body.date, body.price, tenantPropertyId(req));
     res.json({ success: true, data: result });
   } catch (error) {
     return badRequest(res, error);
@@ -66,7 +72,7 @@ router.delete('/override', async (req, res) => {
       date: req.body?.date ?? req.query.date,
     };
     const body = RateOverrideRemoveSchema.parse(merged);
-    const result = await rateCalendarService.removeOverride(body.roomTypeId, body.date);
+    const result = await rateCalendarService.removeOverride(body.roomTypeId, body.date, tenantPropertyId(req));
     res.json({ success: true, data: result });
   } catch (error) {
     return badRequest(res, error);
@@ -76,7 +82,7 @@ router.delete('/override', async (req, res) => {
 router.post('/bulk-override', async (req, res) => {
   try {
     const body = RateBulkOverrideSchema.parse(req.body);
-    const result = await rateCalendarService.bulkOverridePrices(body.updates);
+    const result = await rateCalendarService.bulkOverridePrices(body.updates, tenantPropertyId(req));
     res.json({ success: true, data: result });
   } catch (error) {
     return badRequest(res, error);

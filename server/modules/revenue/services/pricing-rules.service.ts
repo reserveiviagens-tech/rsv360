@@ -108,8 +108,8 @@ export class PricingRulesService {
     return revenueRepository.toggleRule(id, isActive);
   }
 
-  async getActiveRules(roomTypeId?: number, channel?: string) {
-    return revenueRepository.getActiveRules(roomTypeId, channel);
+  async getActiveRules(roomTypeId?: number, channel?: string, propertyId?: number) {
+    return revenueRepository.getActiveRules(roomTypeId, channel, propertyId);
   }
 
   async seedDefaults(propertyId?: number) {
