@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { authenticateJwt, requireRole } from '../../../middleware/auth.middleware';
+import { authenticateJwt } from '../../../middleware/auth.middleware';
 import { requirePropertyManager } from '../../membership/multi-property.guard';
 import propertiesRoutes from './properties.routes';
 
@@ -18,11 +18,14 @@ router.get('/health', (_req, res) => {
   });
 });
 
-/** Fail-closed: staff JWT required for property / user admin. */
+/**
+ * D2 — JWT authenticates identity only.
+ * Platform `admin|manager` must not block a property owner whose JWT role is `user`,
+ * and must not replace `property_users.role` (B3).
+ */
 router.use(authenticateJwt);
-router.use(requireRole('admin', 'manager'));
 // WS-15 G-B.3: camada canonica COMPLEMENTAR atras da flag WS15_MEMBERSHIP_AUTHORITY.
-// Flag OFF => no-op (legacy governa); flag ON => exige membership verificada + role >= manager.
+// Flag OFF => no-op; flag ON => exige membership verificada + role >= manager.
 router.use(requirePropertyManager);
 
 router.use((req, _res, next) => {
