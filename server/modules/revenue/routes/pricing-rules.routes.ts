@@ -61,7 +61,8 @@ router.put('/reorder', async (req, res) => {
   try {
     const body = PricingRuleReorderSchema.parse(req.body);
     const ids = body.ruleIds || body.rule_ids || [];
-    await pricingRulesService.reorderRules(ids);
+    const reordered = await pricingRulesService.reorderRules(ids, tenantPropertyId(req));
+    if (!reordered) return res.status(404).json({ success: false, error: 'Rule not found' });
     res.json({ success: true });
   } catch (error) {
     return badRequest(res, error);
@@ -85,7 +86,7 @@ router.put('/:id', async (req, res) => {
   try {
     const id = parsePositiveIntId(req.params.id);
     const body = PricingRuleUpdateSchema.parse(req.body);
-    const rule = await pricingRulesService.updateRule(id, body);
+    const rule = await pricingRulesService.updateRule(id, body, tenantPropertyId(req));
     if (!rule) return res.status(404).json({ success: false, error: 'Rule not found' });
     res.json({ success: true, data: rule });
   } catch (error) {
@@ -97,7 +98,8 @@ router.put('/:id', async (req, res) => {
 router.delete('/:id', async (req, res) => {
   try {
     const id = parsePositiveIntId(req.params.id);
-    await pricingRulesService.deleteRule(id);
+    const deleted = await pricingRulesService.deleteRule(id, tenantPropertyId(req));
+    if (!deleted) return res.status(404).json({ success: false, error: 'Rule not found' });
     res.json({ success: true });
   } catch (error) {
     return badRequest(res, error);
@@ -108,7 +110,7 @@ router.put('/:id/toggle', async (req, res) => {
   try {
     const id = parsePositiveIntId(req.params.id);
     const body = PricingRuleToggleSchema.parse(req.body ?? {});
-    const rule = await pricingRulesService.toggleRule(id, Boolean(body.isActive ?? body.is_active));
+    const rule = await pricingRulesService.toggleRule(id, Boolean(body.isActive ?? body.is_active), tenantPropertyId(req));
     if (!rule) return res.status(404).json({ success: false, error: 'Rule not found' });
     res.json({ success: true, data: rule });
   } catch (error) {

@@ -38,7 +38,10 @@ router.post('/', async (req, res) => {
 router.post('/bulk', async (req, res) => {
   try {
     const body = CompetitorBulkSchema.parse(req.body);
-    const data = await competitorService.bulkImport(body.entries);
+    const data = await competitorService.bulkImport(
+      body.entries,
+      Number((req as { propertyId?: unknown }).propertyId),
+    );
     res.json({ success: true, data });
   } catch (error) {
     return badRequest(res, error);
@@ -81,7 +84,11 @@ router.put('/:id', async (req, res) => {
   try {
     const id = parsePositiveIntId(req.params.id);
     const body = CompetitorRateUpdateSchema.parse(req.body);
-    const item = await competitorService.updateCompetitorRate(id, body);
+    const item = await competitorService.updateCompetitorRate(
+      id,
+      body,
+      Number((req as { propertyId?: unknown }).propertyId),
+    );
     if (!item) return res.status(404).json({ success: false, error: 'Rate not found' });
     res.json({ success: true, data: item });
   } catch (error) {
@@ -93,7 +100,11 @@ router.put('/:id', async (req, res) => {
 router.delete('/:id', async (req, res) => {
   try {
     const id = parsePositiveIntId(req.params.id);
-    await competitorService.deleteCompetitorRate(id);
+    const deleted = await competitorService.deleteCompetitorRate(
+      id,
+      Number((req as { propertyId?: unknown }).propertyId),
+    );
+    if (!deleted) return res.status(404).json({ success: false, error: 'Rate not found' });
     res.json({ success: true });
   } catch (error) {
     return badRequest(res, error);

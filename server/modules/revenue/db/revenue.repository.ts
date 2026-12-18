@@ -527,16 +527,19 @@ export class RevenueRepository {
     return clone(row);
   }
 
-  async updateRule(id: number, updates: Partial<PricingRule>) {
+  async updateRule(id: number, updates: Partial<PricingRule>, propertyId: number) {
+    const tenantId = requireRevenuePropertyId(propertyId);
     const existing = await this.getRuleById(id);
-    if (!existing) {
+    if (!existing || !matchesPropertyId(existing.property_id, tenantId)) {
       return null;
     }
 
+    const { property_id: _ignoredPropertyId, id: _ignoredId, ...safeUpdates } = updates;
     const updated: PricingRule = {
       ...existing,
-      ...updates,
-      conditions: updates.conditions ? { ...existing.conditions, ...updates.conditions } : existing.conditions,
+      ...safeUpdates,
+      property_id: tenantId,
+      conditions: safeUpdates.conditions ? { ...existing.conditions, ...safeUpdates.conditions } : existing.conditions,
       updated_at: nowIso(),
     };
 
@@ -575,7 +578,13 @@ export class RevenueRepository {
     return clone(updated);
   }
 
-  async deleteRule(id: number) {
+  async deleteRule(id: number, propertyId: number) {
+    const tenantId = requireRevenuePropertyId(propertyId);
+    const existing = await this.getRuleById(id);
+    if (!existing || !matchesPropertyId(existing.property_id, tenantId)) {
+      return false;
+    }
+
     const table = await this.getRuleTable();
     if (table) {
       try {
@@ -586,16 +595,25 @@ export class RevenueRepository {
     }
 
     this.memory.rules = this.memory.rules.filter((rule) => Number(rule.id) !== Number(id));
+    return true;
   }
 
-  async reorderRules(ruleIds: number[]) {
-    for (const [index, ruleId] of ruleIds.entries()) {
-      await this.updateRule(ruleId, { priority: index + 1 });
+  async reorderRules(ruleIds: number[], propertyId: number) {
+    const tenantId = requireRevenuePropertyId(propertyId);
+    for (const ruleId of ruleIds) {
+      const existing = await this.getRuleById(ruleId);
+      if (!existing || !matchesPropertyId(existing.property_id, tenantId)) {
+        return false;
+      }
     }
+    for (const [index, ruleId] of ruleIds.entries()) {
+      await this.updateRule(ruleId, { priority: index + 1 }, tenantId);
+    }
+    return true;
   }
 
-  async toggleRule(id: number, isActive: boolean) {
-    const updated = await this.updateRule(id, { is_active: isActive });
+  async toggleRule(id: number, isActive: boolean, propertyId: number) {
+    const updated = await this.updateRule(id, { is_active: isActive }, propertyId);
     return updated;
   }
 
@@ -926,15 +944,20 @@ export class RevenueRepository {
     return clone(rate);
   }
 
-  async updateCompetitorRate(id: number, updates: Partial<CompetitorRate>) {
-    const existing = this.memory.competitorRates.find((rate) => Number(rate.id) === Number(id));
-    if (!existing) {
+  async updateCompetitorRate(id: number, updates: Partial<CompetitorRate>, propertyId: number) {
+    const tenantId = requireRevenuePropertyId(propertyId);
+    const listed = await this.listCompetitorRates({ property_id: tenantId });
+    const existing = listed.find((rate) => Number(rate.id) === Number(id))
+      || this.memory.competitorRates.find((rate) => Number(rate.id) === Number(id) && matchesPropertyId(rate.property_id, tenantId));
+    if (!existing || !matchesPropertyId(existing.property_id, tenantId)) {
       return null;
     }
+    const { property_id: _ignoredPropertyId, id: _ignoredId, ...safeUpdates } = updates;
     const updated: CompetitorRate = {
       ...existing,
-      ...updates,
-      date: updates.date ? dateKey(updates.date) : existing.date,
+      ...safeUpdates,
+      property_id: tenantId,
+      date: safeUpdates.date ? dateKey(safeUpdates.date) : existing.date,
       captured_at: nowIso(),
     };
 
@@ -962,11 +985,21 @@ export class RevenueRepository {
       }
     }
 
-    Object.assign(existing, updated);
+    const memoryExisting = this.memory.competitorRates.find((rate) => Number(rate.id) === Number(id));
+    if (memoryExisting) {
+      Object.assign(memoryExisting, updated);
+    }
     return clone(updated);
   }
 
-  async deleteCompetitorRate(id: number) {
+  async deleteCompetitorRate(id: number, propertyId: number) {
+    const tenantId = requireRevenuePropertyId(propertyId);
+    const existing = this.memory.competitorRates.find((rate) => Number(rate.id) === Number(id))
+      || (await this.listCompetitorRates({ property_id: tenantId })).find((rate) => Number(rate.id) === Number(id));
+    if (!existing || !matchesPropertyId(existing.property_id, tenantId)) {
+      return false;
+    }
+
     const table = await this.getCompetitorTable();
     if (table) {
       try {
@@ -976,6 +1009,7 @@ export class RevenueRepository {
       }
     }
     this.memory.competitorRates = this.memory.competitorRates.filter((rate) => Number(rate.id) !== Number(id));
+    return true;
   }
 
   async getCompetitorRatesForDate(date: string, propertyId: number) {
