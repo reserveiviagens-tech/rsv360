@@ -25,6 +25,7 @@
  */
 import type { Request, Response, NextFunction } from 'express';
 import { PropertyRepository } from '../db/property.repository';
+import { emitTenantDenyAudit } from '../audit/tenant-deny-audit';
 
 /** Positive-integer guard. Rejects '', 'abc', 0, -1, 1.5, NaN, Infinity. */
 function parsePropertyId(raw: unknown): number | null {
@@ -59,6 +60,13 @@ export function createTenantMiddleware(repo: PropertyRepository) {
       if (userId === null) {
         if (requestedPropertyId !== undefined) {
           // A property was demanded without any proven identity.
+          emitTenantDenyAudit(req, {
+            code: 'UNAUTHENTICATED',
+            status: 401,
+            actorId: null,
+            requestedPropertyId: parsePropertyId(requestedPropertyId),
+            surface: 'tenant-middleware',
+          });
           return res
             .status(401)
             .json({ error: 'Identidade ausente', code: 'UNAUTHENTICATED' });
@@ -68,6 +76,13 @@ export function createTenantMiddleware(repo: PropertyRepository) {
 
       const propertyId = parsePropertyId(requestedPropertyId);
       if (requestedPropertyId !== undefined && propertyId === null) {
+        emitTenantDenyAudit(req, {
+          code: 'INVALID_PROPERTY_ID',
+          status: 400,
+          actorId: userId,
+          requestedPropertyId: null,
+          surface: 'tenant-middleware',
+        });
         return res
           .status(400)
           .json({ error: 'propertyId inválido', code: 'INVALID_PROPERTY_ID' });
@@ -76,6 +91,13 @@ export function createTenantMiddleware(repo: PropertyRepository) {
       if (propertyId !== null) {
         const hasAccess = await repo.validateUserAccess(propertyId, userId);
         if (!hasAccess) {
+          emitTenantDenyAudit(req, {
+            code: 'PROPERTY_ACCESS_DENIED',
+            status: 403,
+            actorId: userId,
+            requestedPropertyId: propertyId,
+            surface: 'tenant-middleware',
+          });
           return res.status(403).json({
             error: 'Sem acesso a esta propriedade',
             code: 'PROPERTY_ACCESS_DENIED',

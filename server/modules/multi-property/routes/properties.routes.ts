@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { badRequest as badRequestShared } from '../../../lib/bad-request';
+import { emitTenantDenyAudit } from '../audit/tenant-deny-audit';
 import { propertyService } from '../services';
 import {
   PropertyAddUserSchema,
@@ -35,6 +36,13 @@ function requireActorId(req: import('express').Request, res: import('express').R
   const raw = (req as { user?: { id?: unknown } }).user?.id;
   const actorId = typeof raw === 'number' ? raw : Number(raw);
   if (!Number.isInteger(actorId) || actorId <= 0) {
+    emitTenantDenyAudit(req, {
+      code: 'UNAUTHENTICATED',
+      status: 401,
+      actorId: null,
+      requestedPropertyId: null,
+      surface: 'properties-routes',
+    });
     res.status(401).json({
       success: false,
       error: 'Identidade ausente',
@@ -63,6 +71,13 @@ async function requirePropertyMembership(
 
   const access = await propertyService.getUserAccess(propertyId, userId);
   if (!access || access.is_active === false) {
+    emitTenantDenyAudit(req, {
+      code: 'PROPERTY_ACCESS_DENIED',
+      status: 403,
+      actorId: userId,
+      requestedPropertyId: propertyId,
+      surface: 'properties-routes',
+    });
     res.status(403).json({
       success: false,
       error: 'Sem acesso a esta propriedade',
@@ -82,6 +97,13 @@ async function requirePropertyAdmin(
   const membership = await requirePropertyMembership(req, res, propertyId);
   if (!membership) return null;
   if (!PROPERTY_ADMIN_ROLES.has(membership.role)) {
+    emitTenantDenyAudit(req, {
+      code: 'PROPERTY_ROLE_DENIED',
+      status: 403,
+      actorId: membership.userId,
+      requestedPropertyId: propertyId,
+      surface: 'properties-routes',
+    });
     res.status(403).json({
       success: false,
       error: 'Papel insuficiente nesta propriedade',
