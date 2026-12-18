@@ -375,7 +375,8 @@ export class PropertyRepository {
   }
 
   /**
-   * C36-ID-06 (D1) — only ACTIVE property_users links; never invent a global first property.
+   * C36-ID-06 (D1) / B2 — only ACTIVE property_users links; never invent a global first property.
+   * Absence of links ⇒ `[]` (and `getDefaultPropertyForUser` ⇒ `null`). Role always from the link.
    */
   async listPropertiesByUser(userId: number): Promise<Array<Property & { role: string }>> {
     if (this.usesDb()) {
