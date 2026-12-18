@@ -19,25 +19,29 @@ function badRequest(res: import('express').Response, error: unknown) {
   return badRequestShared(res, error);
 }
 
+function tenantPropertyId(req: { propertyId?: unknown }): number {
+  return Number(req.propertyId);
+}
+
 router.get('/', auth, async (req, res) => {
   try {
-    res.json(await tasksService.listTasks(req.query as Record<string, any>));
+    res.json(await tasksService.listTasks({ ...(req.query as Record<string, unknown>), property_id: tenantPropertyId(req) }));
   } catch (error) {
     res.status(500).json({ error: (error as Error).message });
   }
 });
 
-router.get('/today', auth, async (_req, res) => {
+router.get('/today', auth, async (req, res) => {
   try {
-    res.json(await tasksService.getTodayTasks());
+    res.json(await tasksService.getTodayTasks(tenantPropertyId(req)));
   } catch (error) {
     res.status(500).json({ error: (error as Error).message });
   }
 });
 
-router.get('/workload', auth, async (_req, res) => {
+router.get('/workload', auth, async (req, res) => {
   try {
-    res.json(await tasksService.getWorkload());
+    res.json(await tasksService.getWorkload(tenantPropertyId(req)));
   } catch (error) {
     res.status(500).json({ error: (error as Error).message });
   }
@@ -45,7 +49,7 @@ router.get('/workload', auth, async (_req, res) => {
 
 router.get('/stats', auth, async (req, res) => {
   try {
-    res.json(await tasksService.getTaskStats(req.query as any));
+    res.json(await tasksService.getTaskStats(req.query as { from?: string; to?: string }, tenantPropertyId(req)));
   } catch (error) {
     res.status(500).json({ error: (error as Error).message });
   }
@@ -64,6 +68,9 @@ router.get('/:id', auth, async (req, res) => {
   try {
     const id = parsePositiveIntId(req.params.id);
     const task = await tasksService.getTaskById(id);
+    if (!task || task.property_id == null || Number(task.property_id) !== tenantPropertyId(req)) {
+      return res.status(404).json({ error: 'Tarefa não encontrada' });
+    }
     res.json(task);
   } catch (error) {
     if (error instanceof ZodError) return badRequest(res, error);

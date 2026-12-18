@@ -18,7 +18,10 @@ function badRequest(res: import('express').Response, error: unknown) {
 
 router.get('/', auth, async (req, res) => {
   try {
-    res.json(await checklistsService.listChecklists(req.query as Record<string, any>));
+    res.json(await checklistsService.listChecklists({
+      ...(req.query as Record<string, unknown>),
+      property_id: Number((req as { propertyId?: unknown }).propertyId),
+    }));
   } catch (error) {
     res.status(500).json({ error: (error as Error).message });
   }
@@ -45,7 +48,11 @@ router.post('/', auth, async (req, res) => {
 router.get('/:id', auth, async (req, res) => {
   try {
     const id = parsePositiveIntId(req.params.id);
-    res.json(await checklistsService.getChecklistById(id));
+    const checklist = await checklistsService.getChecklistById(id);
+    if (!checklist || checklist.property_id == null || Number(checklist.property_id) !== Number((req as { propertyId?: unknown }).propertyId)) {
+      return res.status(404).json({ error: 'Checklist não encontrado' });
+    }
+    res.json(checklist);
   } catch (error) {
     if (error instanceof ZodError) return badRequest(res, error);
     res.status(500).json({ error: (error as Error).message });

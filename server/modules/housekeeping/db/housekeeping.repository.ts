@@ -21,6 +21,7 @@ type MaintenanceFilters = {
   priority?: string;
   room_id?: number | string;
   date?: string;
+  property_id?: number | string;
 };
 type ChecklistFilters = {
   task_type?: string;
@@ -77,6 +78,12 @@ function toNumber(value: any) {
   }
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : undefined;
+}
+
+/** C1 — strict tenant match. Null/undefined property_id is NOT global. */
+function matchesPropertyId(rowPropertyId: unknown, filterPropertyId: number): boolean {
+  if (rowPropertyId === undefined || rowPropertyId === null || rowPropertyId === '') return false;
+  return Number(rowPropertyId) === Number(filterPropertyId);
 }
 
 function pickFirst<T>(values: Array<T | null | undefined>) {
@@ -436,7 +443,7 @@ export class HousekeepingRepository {
     return rooms.filter((room) => {
       if (filters.status && room.status !== filters.status) return false;
       if (filters.floor !== undefined && toNumber(filters.floor) !== room.floor) return false;
-      if (filters.property_id !== undefined && toNumber(filters.property_id) !== room.property_id) return false;
+      if (filters.property_id !== undefined && !matchesPropertyId(room.property_id, Number(filters.property_id))) return false;
       if (filters.search) {
         const search = filters.search.toLowerCase();
         return [room.name, room.room_type, room.notes].filter(Boolean).some((value) => String(value).toLowerCase().includes(search));
@@ -457,6 +464,20 @@ export class HousekeepingRepository {
     }
 
     return clone(memory.rooms.find((room) => room.id === roomId) || null);
+  }
+
+  async createRoom(data: Partial<Room> & { name?: string }): Promise<Room> {
+    const id = Number(data.id) || memory.nextIds.room;
+    if (id >= memory.nextIds.room) memory.nextIds.room = id + 1;
+    const room = this.ensureMemoryRoom(id, {
+      name: data.name || `Quarto ${id}`,
+      floor: data.floor,
+      room_type: data.room_type,
+      status: data.status || 'clean',
+      property_id: data.property_id,
+      notes: data.notes,
+    });
+    return clone(room);
   }
 
   async updateRoomStatus(id: number | string, status: Room['status'], notes?: string): Promise<Room> {
@@ -510,8 +531,8 @@ export class HousekeepingRepository {
     return count;
   }
 
-  async getRoomsByFloor(): Promise<Record<number, Room[]>> {
-    const rooms = await this.listRooms();
+  async getRoomsByFloor(propertyId?: number): Promise<Record<number, Room[]>> {
+    const rooms = await this.listRooms(propertyId != null ? { property_id: propertyId } : {});
     return rooms.reduce<Record<number, Room[]>>((acc, room) => {
       const floor = room.floor ?? 0;
       acc[floor] = acc[floor] || [];
@@ -520,8 +541,8 @@ export class HousekeepingRepository {
     }, {});
   }
 
-  async getDashboardStats(): Promise<{ clean: number; dirty: number; cleaning: number; maintenance: number; total: number }> {
-    const rooms = await this.listRooms();
+  async getDashboardStats(propertyId?: number): Promise<{ clean: number; dirty: number; cleaning: number; maintenance: number; total: number }> {
+    const rooms = await this.listRooms(propertyId != null ? { property_id: propertyId } : {});
     return rooms.reduce(
       (acc, room) => {
         acc.total += 1;
@@ -607,7 +628,7 @@ export class HousekeepingRepository {
       if (filters.task_type && task.task_type !== filters.task_type) return false;
       if (filters.assignee !== undefined && Number(filters.assignee) !== task.assigned_to) return false;
       if (filters.room_id !== undefined && Number(filters.room_id) !== task.room_id) return false;
-      if (filters.property_id !== undefined && Number(filters.property_id) !== task.property_id) return false;
+      if (filters.property_id !== undefined && !matchesPropertyId(task.property_id, Number(filters.property_id))) return false;
       if (filters.date) {
         const taskDate = new Date(task.created_at);
         const target = dateOnly(filters.date);
@@ -707,8 +728,8 @@ export class HousekeepingRepository {
     return this.listTasks({ assignee: userId });
   }
 
-  async getTaskStats(dateRange?: { from?: string; to?: string }): Promise<{ pending: number; inProgress: number; completed: number; avgMinutes: number }> {
-    const tasks = await this.listTasks();
+  async getTaskStats(dateRange?: { from?: string; to?: string }, propertyId?: number): Promise<{ pending: number; inProgress: number; completed: number; avgMinutes: number }> {
+    const tasks = await this.listTasks(propertyId != null ? { property_id: propertyId } : {});
     const filtered = tasks.filter((task) => {
       if (!dateRange?.from && !dateRange?.to) return true;
       const created = new Date(task.created_at);
@@ -781,6 +802,7 @@ export class HousekeepingRepository {
       if (filters.status && order.status !== filters.status) return false;
       if (filters.priority && order.priority !== filters.priority) return false;
       if (filters.room_id !== undefined && Number(filters.room_id) !== order.room_id) return false;
+      if (filters.property_id !== undefined && !matchesPropertyId(order.property_id, Number(filters.property_id))) return false;
       if (filters.date) {
         const created = new Date(order.created_at);
         const target = dateOnly(filters.date);
@@ -842,8 +864,8 @@ export class HousekeepingRepository {
     } as Partial<MaintenanceOrder>);
   }
 
-  async getMaintenanceStats(): Promise<{ open: number; inProgress: number; completed: number; totalCostMonth: number }> {
-    const orders = await this.listMaintenanceOrders();
+  async getMaintenanceStats(propertyId?: number): Promise<{ open: number; inProgress: number; completed: number; totalCostMonth: number }> {
+    const orders = await this.listMaintenanceOrders(propertyId != null ? { property_id: propertyId } : {});
     return {
       open: orders.filter((order) => order.status === 'open').length,
       inProgress: orders.filter((order) => order.status === 'in_progress').length,
@@ -889,7 +911,7 @@ export class HousekeepingRepository {
     return checklists.filter((checklist) => {
       if (filters.task_type && checklist.task_type !== filters.task_type) return false;
       if (filters.room_type && checklist.room_type !== filters.room_type) return false;
-      if (filters.property_id !== undefined && Number(filters.property_id) !== checklist.property_id) return false;
+      if (filters.property_id !== undefined && !matchesPropertyId(checklist.property_id, Number(filters.property_id))) return false;
       return true;
     });
   }

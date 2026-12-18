@@ -16,26 +16,30 @@ function badRequest(res: import('express').Response, error: unknown) {
   return badRequestShared(res, error);
 }
 
+function tenantPropertyId(req: { propertyId?: unknown }): number {
+  return Number(req.propertyId);
+}
+
 router.get('/', auth, async (req, res) => {
   try {
-    res.json(await roomStatusService.listRooms(req.query as Record<string, any>));
+    res.json(await roomStatusService.listRooms({ ...(req.query as Record<string, unknown>), property_id: tenantPropertyId(req) }));
   } catch (error) {
     res.status(500).json({ error: (error as Error).message });
   }
 });
 
 // Static paths before /:id (same pattern as PR-07b route reordering)
-router.get('/floor-map', auth, async (_req, res) => {
+router.get('/floor-map', auth, async (req, res) => {
   try {
-    res.json(await roomStatusService.getFloorMap());
+    res.json(await roomStatusService.getFloorMap(tenantPropertyId(req)));
   } catch (error) {
     res.status(500).json({ error: (error as Error).message });
   }
 });
 
-router.get('/dashboard', auth, async (_req, res) => {
+router.get('/dashboard', auth, async (req, res) => {
   try {
-    res.json(await roomStatusService.getDashboard());
+    res.json(await roomStatusService.getDashboard(tenantPropertyId(req)));
   } catch (error) {
     res.status(500).json({ error: (error as Error).message });
   }
@@ -54,7 +58,11 @@ router.post('/bulk-status', auth, async (req, res) => {
 router.get('/:id', auth, async (req, res) => {
   try {
     const id = parsePositiveIntId(req.params.id);
-    res.json(await roomStatusService.getRoomById(id));
+    const room = await roomStatusService.getRoomById(id);
+    if (!room || room.property_id == null || Number(room.property_id) !== tenantPropertyId(req)) {
+      return res.status(404).json({ error: 'Quarto não encontrado' });
+    }
+    res.json(room);
   } catch (error) {
     if (error instanceof ZodError) return badRequest(res, error);
     res.status(500).json({ error: (error as Error).message });
