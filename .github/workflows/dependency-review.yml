@@ -3,7 +3,7 @@ name: Dependency Review
 # PR-09b — fail PRs that introduce moderate+ vulnerable dependencies.
 on:
   pull_request:
-    branches: [ "main", "develop" ]
+    branches: [ "main", "develop", "feat/c36dd-refund-request-domain" ]
     paths-ignore:
       - '**.md'
       - '.gitignore'
@@ -21,7 +21,7 @@ permissions:
 jobs:
   dependency-review:
     name: dependency-review
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - name: Checkout repository

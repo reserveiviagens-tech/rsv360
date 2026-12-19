@@ -2,9 +2,9 @@ name: route-smoke
 
 on:
   push:
-    branches: [main]
+    branches: [main, feat/c36dd-refund-request-domain]
   pull_request:
-    branches: [main]
+    branches: [main, feat/c36dd-refund-request-domain]
     paths:
       - 'apps/**'
       - 'backend/**'
@@ -17,7 +17,7 @@ on:
 
 jobs:
   route-smoke:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # Playwright 1.60 cannot install Chromium on ubuntu-26.04
     timeout-minutes: 50
     env:
       POSTGRES_USER: rsv360

@@ -13,9 +13,9 @@ name: "CodeQL Analysis"
 
 on:
   push:
-    branches: [ "main", "develop" ]
+    branches: [ "main", "develop", "feat/c36dd-refund-request-domain" ]
   pull_request:
-    branches: [ "main", "develop" ]
+    branches: [ "main", "develop", "feat/c36dd-refund-request-domain" ]
     paths-ignore:
       - '**.md'
       - '.gitignore'
@@ -31,7 +31,7 @@ on:
 jobs:
   analyze:
     name: Analyze
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 360
     permissions:
       actions: read

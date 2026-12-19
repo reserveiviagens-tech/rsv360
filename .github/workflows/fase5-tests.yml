@@ -2,7 +2,7 @@ name: Fase 5 — Testes + Deploy readiness
 
 on:
   pull_request:
-    branches: [main, feat/migracao-sistema-a-para-b]
+    branches: [main, feat/migracao-sistema-a-para-b, feat/c36dd-refund-request-domain]
     paths:
       - 'backend/**'
       - 'server/**'
@@ -13,7 +13,7 @@ on:
       - 'scripts/migrate-db-json.ts'
       - '.github/workflows/fase5-tests.yml'
   push:
-    branches: [main, feat/migracao-sistema-a-para-b]
+    branches: [main, feat/migracao-sistema-a-para-b, feat/c36dd-refund-request-domain]
   workflow_dispatch:
 
 env:
@@ -26,7 +26,7 @@ env:
 jobs:
   backend-fase5:
     name: Jest — módulos + WebSocket
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # Playwright 1.60 cannot install Chromium on ubuntu-26.04
     services:
       postgres:
         image: pgvector/pgvector:pg16
@@ -81,7 +81,7 @@ jobs:
 
   migrate-db-json-smoke:
     name: migrate:db-json (dry-run)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # Playwright 1.60 cannot install Chromium on ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v6
@@ -98,7 +98,7 @@ jobs:
 
   docker-prod-build:
     name: Docker prod build (backend + frontends)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # Playwright 1.60 cannot install Chromium on ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
         with:
@@ -128,7 +128,7 @@ jobs:
 
   playwright-fase5:
     name: Playwright E2E — propostas
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # Playwright 1.60 cannot install Chromium on ubuntu-26.04
     needs: [backend-fase5]
     timeout-minutes: 35
     env:
@@ -282,7 +282,7 @@ jobs:
 
   validate-prod-env:
     name: Validar vars produção
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # Playwright 1.60 cannot install Chromium on ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v6

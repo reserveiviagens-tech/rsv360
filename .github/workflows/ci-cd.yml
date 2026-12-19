@@ -10,7 +10,7 @@ env:
 jobs:
   # ==================== LINT E TYPE CHECK ====================
   lint-and-type-check:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # Playwright 1.60 cannot install Chromium on ubuntu-26.04
     name: 🔍 Lint & Type Check
     
     steps:
@@ -45,7 +45,7 @@ jobs:
 
   # ==================== TESTES ====================
   tests:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # Playwright 1.60 cannot install Chromium on ubuntu-26.04
     name: 🧪 Unit Tests
     
     services:
@@ -99,7 +99,7 @@ jobs:
 
   # ==================== BUILD ====================
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # Playwright 1.60 cannot install Chromium on ubuntu-26.04
     name: 🔨 Build
     needs: [lint-and-type-check, tests]
     
@@ -142,7 +142,7 @@ jobs:
 
   # ==================== SEGURANÇA ====================
   security:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # Playwright 1.60 cannot install Chromium on ubuntu-26.04
     name: 🔐 Security Check
     
     steps:
@@ -182,7 +182,7 @@ jobs:
   # ==================== DEPLOY (Opcional - Remover se não usar) ====================
   deploy-staging:
     if: github.ref == 'refs/heads/develop' && github.event_name == 'push'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # Playwright 1.60 cannot install Chromium on ubuntu-26.04
     name: 🚀 Deploy to Staging
     needs: [build]
     
@@ -218,7 +218,7 @@ jobs:
 
   deploy-production:
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # Playwright 1.60 cannot install Chromium on ubuntu-26.04
     name: 🚀 Deploy to Production
     needs: [build]
     
@@ -255,7 +255,7 @@ jobs:
   # ==================== Notificação ====================
   notify:
     if: always()
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # Playwright 1.60 cannot install Chromium on ubuntu-26.04
     name: 📢 Notify Status
     needs: [lint-and-type-check, tests, build, security]
     
