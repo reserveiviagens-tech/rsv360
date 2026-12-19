@@ -34,6 +34,8 @@ function shouldSkipDir(dirName) {
 }
 
 function shouldSkipFile(relPosix) {
+  // Declaration files contain TypeScript import types, not executable dynamic imports.
+  if (relPosix.endsWith('.d.ts')) return true
   if (ALLOWLIST_FILES.has(relPosix)) return true
   if (relPosix.includes('/__tests__/')) return true
   if (relPosix.endsWith('.test.ts') || relPosix.endsWith('.test.tsx')) return true
