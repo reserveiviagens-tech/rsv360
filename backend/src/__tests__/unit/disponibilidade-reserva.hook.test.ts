@@ -141,7 +141,11 @@ function createFakeHoldDb(initiallyBlocked: string[] = []) {
 }
 
 describe('disponibilidade-reserva.hook', () => {
+  const FIXED_NOW = new Date('2026-09-15T12:00:00');
+
   beforeEach(() => {
+    jest.useFakeTimers();
+    jest.setSystemTime(FIXED_NOW);
     jest.clearAllMocks();
     mockSelect.mockImplementation((cols: unknown) => {
       mockSelectLimit.mockImplementation(async () => {
@@ -150,6 +154,10 @@ describe('disponibilidade-reserva.hook', () => {
       });
       return { from: mockSelectFrom };
     });
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
   });
 
   it('listDiariasEstadia retorna noites entre check-in e check-out', () => {
@@ -234,6 +242,13 @@ describe('disponibilidade-reserva.hook', () => {
     await expect(
       assertDisponibilidadeReserva(9, '2026-10-10', '2026-10-12'),
     ).resolves.toBeUndefined();
+  });
+
+  it('rejeita check-in em data passada', async () => {
+    await expect(assertDisponibilidadeReserva(10, '2026-09-01', '2026-09-03')).rejects.toMatchObject({
+      statusCode: 400,
+      code: 'checkin_passado',
+    });
   });
 
   it('rejeita estadia abaixo do mínimo por dia de check-in', async () => {
