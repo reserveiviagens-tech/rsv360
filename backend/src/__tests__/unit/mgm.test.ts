@@ -17,7 +17,11 @@ describe('mgm — montarUrlIndicacao', () => {
 
 describe('mgm — G-D.10 binding (family)', () => {
   it('auth id prevalece; body mismatch DENY', () => {
-    expect(resolveIndicadorIdFromAuth({ authenticatedUserId: 5 }).indicadorId).toBe(5);
+    const resolved = resolveIndicadorIdFromAuth({ authenticatedUserId: 5 });
+    expect(resolved.ok).toBe(true);
+    if (resolved.ok) {
+      expect(resolved.indicadorId).toBe(5);
+    }
     expect(
       resolveIndicadorIdFromAuth({ authenticatedUserId: 5, bodyIndicadorId: 6 }).ok,
     ).toBe(false);

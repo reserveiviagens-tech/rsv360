@@ -249,8 +249,8 @@ describe('W6–W13 worker com lease (timeout -> reconcile -> estado final)', () 
 
 describe('R11–R13 CONFIRMED sem receipt verificável (defeito do FINAL VALIDATION GATE)', () => {
   test('R11 confirmed + externalRef vazio => still_executing, 0 financeiro, sem receipt', async () => {
-    const { deps } = depsFor(seedRow(), { probeMode: 'confirmed' });
-    deps.probe.setBehavior({ mode: 'confirmed', externalRef: '' });
+    const { deps, probe } = depsFor(seedRow(), { probeMode: 'confirmed' });
+    probe.setBehavior({ mode: 'confirmed', externalRef: '' });
     let fin = 0;
     deps.applyFinancialUpdate = async () => { fin += 1; return { kind: 'applied' }; };
 
@@ -275,8 +275,8 @@ describe('R11–R13 CONFIRMED sem receipt verificável (defeito do FINAL VALIDAT
   });
 
   test('R13 confirmed invalido entra em backoff/attempts (retry controlado, sem dinheiro)', async () => {
-    const { deps } = depsFor(seedRow(), { probeMode: 'confirmed' });
-    deps.probe.setBehavior({ mode: 'confirmed', externalRef: '' });
+    const { deps, probe } = depsFor(seedRow(), { probeMode: 'confirmed' });
+    probe.setBehavior({ mode: 'confirmed', externalRef: '' });
     let fin = 0;
     deps.applyFinancialUpdate = async () => { fin += 1; return { kind: 'applied' }; };
 

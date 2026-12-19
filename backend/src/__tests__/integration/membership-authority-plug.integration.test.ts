@@ -11,9 +11,28 @@ import {
   MembershipAuthorityPort,
   type MembershipRecord,
 } from '../../../../server/modules/membership';
-import { resolveEnterpriseContext } from '../../../../server/modules/multi-property/context/enterprise-context.resolver';
+import {
+  resolveEnterpriseContext,
+  type ResolveEnterpriseContextResult,
+} from '../../../../server/modules/multi-property/context/enterprise-context.resolver';
 import { createStaticEnterpriseKeyLookup } from '../../../../server/modules/multi-property/context/enterprise-key-bridge';
 import { DenyAllMembershipPort } from '../../../../server/modules/multi-property/context/enterprise-membership.port';
+
+function expectAuthorized(res: ResolveEnterpriseContextResult) {
+  expect(res.outcome).toBe('authorized');
+  if (res.outcome !== 'authorized') {
+    throw new Error('expected authorized enterprise context');
+  }
+  return res;
+}
+
+function expectDenied(res: ResolveEnterpriseContextResult) {
+  expect(res.outcome).toBe('deny');
+  if (res.outcome !== 'deny') {
+    throw new Error('expected denied enterprise context');
+  }
+  return res;
+}
 
 const ACTIVE: MembershipRecord = {
   subjectUserId: 7,
@@ -75,55 +94,51 @@ describe('S4.3 isolamento dos dois caminhos via resolver (matriz intacta)', () =
 
   it('flag OFF + membership ACTIVE => ainda DenyAll => membershipVerified=false', async () => {
     const port = selectMembershipPort({ adapter: new InMemoryMembershipRepository([ACTIVE]), enabled: false });
-    const res = await run(port);
-    expect(res.outcome).toBe('authorized');
+    const res = expectAuthorized(await run(port));
     expect(res.resolution.membershipVerified).toBe(false);
   });
 
   it('flag ON + membership ACTIVE => membershipVerified=true', async () => {
     const port = selectMembershipPort({ adapter: new InMemoryMembershipRepository([ACTIVE]), enabled: true });
-    const res = await run(port);
-    expect(res.outcome).toBe('authorized');
+    const res = expectAuthorized(await run(port));
     expect(res.membership.verified).toBe(true);
     expect(res.resolution.membershipVerified).toBe(true);
   });
 
   it('flag ON + membership INEXISTENTE => verified=false, contexto ainda autorizado', async () => {
     const port = selectMembershipPort({ adapter: new InMemoryMembershipRepository([]), enabled: true });
-    const res = await run(port);
+    const res = expectAuthorized(await run(port));
     expect(res.resolution.membershipVerified).toBe(false);
   });
 
   it('flag ON + adapter que LANCA => verified=false, sem excecao propagada', async () => {
     const port = selectMembershipPort({ adapter: BOOM as any, enabled: true });
-    const res = await run(port);
+    const res = expectAuthorized(await run(port));
     expect(res.resolution.membershipVerified).toBe(false);
     expect(res.membership.policy).toBe('lookup');
   });
 
   it('flag ON + claim de outra enterprise => continua 403 unknown-enterprise', async () => {
     const port = selectMembershipPort({ adapter: new InMemoryMembershipRepository([ACTIVE]), enabled: true });
-    const res = await run(port, 'ent_999');
-    expect(res.outcome).toBe('deny');
+    const res = expectDenied(await run(port, 'ent_999'));
     expect(res.reason).toBe('unknown-enterprise');
   });
 
   it('flag ON + usuario diferente da membership => verified=false', async () => {
     const port = selectMembershipPort({ adapter: new InMemoryMembershipRepository([ACTIVE]), enabled: true });
-    const res = await run(port, 'ent_42', 999);
+    const res = expectAuthorized(await run(port, 'ent_42', 999));
     expect(res.resolution.membershipVerified).toBe(false);
   });
 
   it('flag ON + claim ausente => 403 missing-claim (matriz WS-04 preservada)', async () => {
     const port = selectMembershipPort({ adapter: new InMemoryMembershipRepository([ACTIVE]), enabled: true });
-    const res = await run(port, null); // null explicito: default de parametro nao se aplica
-    expect(res.outcome).toBe('deny');
+    const res = expectDenied(await run(port, null)); // null explicito: default de parametro nao se aplica
     expect(res.reason).toBe('missing-claim');
   });
 
   it('flag ON: veredito nunca expoe role/permission (adapter nao concede autoridade)', async () => {
     const port = selectMembershipPort({ adapter: new InMemoryMembershipRepository([ACTIVE]), enabled: true });
-    const res = await run(port);
+    const res = expectAuthorized(await run(port));
     expect(res.membership).not.toHaveProperty('role');
     expect(res.membership).not.toHaveProperty('permissions');
     expect(res.resolution).not.toHaveProperty('role');

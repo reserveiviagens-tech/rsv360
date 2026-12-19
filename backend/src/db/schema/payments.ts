@@ -1,5 +1,6 @@
 import { pgTable, uuid, varchar, text, numeric, integer, boolean, timestamp, jsonb, pgEnum } from 'drizzle-orm/pg-core';
 import { bookings } from './bookings';
+import { users } from './existing';
 
 // Enums
 export const paymentStatusEnum = pgEnum('payment_status', [
@@ -168,6 +169,30 @@ export const refundRequests = pgTable('refund_requests', {
   metadata: jsonb('metadata'),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  // C36-DE — decision metadata. NULL = not decided yet.
+  // Runtime columns require a dedicated migration; this PR does not apply schema to any database.
+  decidedBy: integer('decided_by').references(() => users.id, { onDelete: 'restrict' }),
+  decidedAt: timestamp('decided_at', { withTimezone: true }),
+  decisionReason: text('decision_reason'),
+});
+
+/**
+ * C36-DE — immutable refund decision history.
+ * Types only until a reviewed migration is authorized and applied.
+ */
+export const refundRequestDecisions = pgTable('refund_request_decisions', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  refundRequestId: uuid('refund_request_id')
+    .references(() => refundRequests.id, { onDelete: 'restrict' })
+    .notNull(),
+  fromStatus: text('from_status').notNull(),
+  toStatus: text('to_status').notNull(),
+  decidedBy: integer('decided_by')
+    .references(() => users.id, { onDelete: 'restrict' })
+    .notNull(),
+  requestVersion: integer('request_version').notNull(),
+  decisionReason: text('decision_reason'),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 });
 
 // Tabela 7: disputes (chargebacks)
