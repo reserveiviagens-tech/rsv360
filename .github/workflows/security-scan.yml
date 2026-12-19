@@ -52,7 +52,14 @@ jobs:
 
     - name: NPM Audit (root)
       run: |
-          npm audit --omit=dev --json > /tmp/audit-root.json 2>/dev/null || true
+          set +e
+          npm audit --omit=dev --json > /tmp/audit-root.json 2>/tmp/audit-root.err
+          status=$?
+          set -e
+          if [ "$status" -ne 0 ] && [ "$status" -ne 1 ]; then
+            echo "::error::npm audit (root) failed with exit $status"
+            exit 2
+          fi
           python3 .github/scripts/audit-gate.py /tmp/audit-root.json .github/audit-allowlist.json
 
     - name: Enable Corepack (backend)
@@ -67,12 +74,26 @@ jobs:
     - name: NPM Audit (backend)
       working-directory: ./backend
       run: |
-          npm audit --omit=dev --json > /tmp/audit-backend.json 2>/dev/null || true
+          set +e
+          npm audit --omit=dev --json > /tmp/audit-backend.json 2>/tmp/audit-backend.err
+          status=$?
+          set -e
+          if [ "$status" -ne 0 ] && [ "$status" -ne 1 ]; then
+            echo "::error::npm audit (backend) failed with exit $status"
+            exit 2
+          fi
           python3 ../.github/scripts/audit-gate.py /tmp/audit-backend.json ../.github/audit-allowlist.json
 
     - name: NPM Audit (frontend)
       run: |
-          npm audit --omit=dev --workspace=apps/site-publico --json > /tmp/audit-front.json 2>/dev/null || true
+          set +e
+          npm audit --omit=dev --workspace=apps/site-publico --json > /tmp/audit-front.json 2>/tmp/audit-front.err
+          status=$?
+          set -e
+          if [ "$status" -ne 0 ] && [ "$status" -ne 1 ]; then
+            echo "::error::npm audit (frontend) failed with exit $status"
+            exit 2
+          fi
           python3 .github/scripts/audit-gate.py /tmp/audit-front.json .github/audit-allowlist.json
 
   trivy-scan:
