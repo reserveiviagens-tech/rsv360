@@ -10,9 +10,20 @@ import {
   selectMembershipPort,
   type MembershipRecord,
 } from '../../../../server/modules/membership';
-import { resolveEnterpriseContext } from '../../../../server/modules/multi-property/context/enterprise-context.resolver';
+import {
+  resolveEnterpriseContext,
+  type ResolveEnterpriseContextResult,
+} from '../../../../server/modules/multi-property/context/enterprise-context.resolver';
 import { createStaticEnterpriseKeyLookup } from '../../../../server/modules/multi-property/context/enterprise-key-bridge';
 import type { EnterpriseRole, MembershipStatus } from '../../../../server/modules/membership';
+
+function expectAuthorized(res: ResolveEnterpriseContextResult) {
+  expect(res.outcome).toBe('authorized');
+  if (res.outcome !== 'authorized') {
+    throw new Error('expected authorized enterprise context');
+  }
+  return res;
+}
 
 const OWNER = 'owner';
 const LOOKUP = createStaticEnterpriseKeyLookup({ ent_42: 42 });
@@ -81,15 +92,14 @@ describe('S5.2 MATRIZ BLOQUEADORA — role NUNCA altera verified', () => {
   it.each<EnterpriseRole>(['owner', 'admin', 'manager', 'viewer'])(
     'ACTIVE + role %s => verified=true',
     async (role) => {
-      const out = await verifyThroughPlug('active', role);
-      expect(out.outcome).toBe('authorized');
+      const out = expectAuthorized(await verifyThroughPlug('active', role));
       expect(out.resolution.membershipVerified).toBe(true);
       expect(buildRoleContext({ recordRole: role, membershipVerified: out.resolution.membershipVerified }).role).toBe(role);
     },
   );
 
   it('ACTIVE + role undefined => verified=true (role nao invalida membership valida)', async () => {
-    const out = await verifyThroughPlug('active', undefined);
+    const out = expectAuthorized(await verifyThroughPlug('active', undefined));
     expect(out.resolution.membershipVerified).toBe(true);
     const ctx = buildRoleContext({ membershipVerified: out.resolution.membershipVerified });
     expect(ctx.role).toBeNull();
@@ -97,7 +107,7 @@ describe('S5.2 MATRIZ BLOQUEADORA — role NUNCA altera verified', () => {
   });
 
   it('ACTIVE + role invalido => verified=true, contexto vazio', async () => {
-    const out = await verifyThroughPlug('active', 'root');
+    const out = expectAuthorized(await verifyThroughPlug('active', 'root'));
     expect(out.resolution.membershipVerified).toBe(true);
     expect(buildRoleContext({ recordRole: 'root', membershipVerified: true }).role).toBeNull();
   });
@@ -105,7 +115,7 @@ describe('S5.2 MATRIZ BLOQUEADORA — role NUNCA altera verified', () => {
   it.each(['inactive', 'revoked', 'suspended', 'not_found'] as MembershipStatus[])(
     '%s + role owner => verified=false (owner nao ressuscita)',
     async (status) => {
-      const out = await verifyThroughPlug(status, OWNER);
+      const out = expectAuthorized(await verifyThroughPlug(status, OWNER));
       expect(out.resolution.membershipVerified).toBe(false);
       expect(buildRoleContext({ recordRole: OWNER, membershipVerified: out.resolution.membershipVerified }).role).toBeNull();
     },
@@ -115,9 +125,9 @@ describe('S5.2 MATRIZ BLOQUEADORA — role NUNCA altera verified', () => {
     const port = new MembershipAuthorityPort(
       { findMembership: async () => { throw new Error('db down'); } } as never,
     );
-    const out = await resolveEnterpriseContext({
+    const out = expectAuthorized(await resolveEnterpriseContext({
       userId: 7, enterpriseClaim: 'ent_42', requested: null, mode: 'legacy', lookup: LOOKUP, membership: port,
-    });
+    }));
     expect(out.resolution.membershipVerified).toBe(false);
   });
 
@@ -128,14 +138,14 @@ describe('S5.2 MATRIZ BLOQUEADORA — role NUNCA altera verified', () => {
         { subjectUserId: 7, internalEnterpriseId: 42, status: 'active', externalEnterpriseKey: 'ent_42' } as MembershipRecord,
       ]),
     });
-    const out = await resolveEnterpriseContext({
+    const out = expectAuthorized(await resolveEnterpriseContext({
       userId: 999, enterpriseClaim: 'ent_42', requested: null, mode: 'legacy', lookup: LOOKUP, membership: port,
-    });
+    }));
     expect(out.resolution.membershipVerified).toBe(false);
   });
 
   it('contexto enterprise NAO ganha campo role (separacao formal)', async () => {
-    const out = await verifyThroughPlug('active', OWNER);
+    const out = expectAuthorized(await verifyThroughPlug('active', OWNER));
     expect(out.resolution).not.toHaveProperty('role');
     expect(out.resolution).not.toHaveProperty('permissions');
     expect(Object.keys(out.resolution).sort()).toEqual(
