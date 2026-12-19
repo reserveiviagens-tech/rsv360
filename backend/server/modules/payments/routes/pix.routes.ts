@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { PIXService } from '../services/pix.service';
 import { PaymentProviderNotConfiguredError } from '../services/payment.service';
+import { requireAuthenticatedEnterpriseId } from '../lib/authenticated-enterprise';
 
 const router = Router();
 const pixService = new PIXService();
@@ -12,7 +13,9 @@ function pixErrorStatus(error: unknown): number {
 
 router.post('/', async (req, res) => {
   try {
-    const result = await pixService.createPIXCharge(req.body.enterpriseId, req.body);
+    const enterpriseId = requireAuthenticatedEnterpriseId(req, res);
+    if (!enterpriseId) return;
+    const result = await pixService.createPIXCharge(enterpriseId, req.body);
     res.json(result);
   } catch (error) {
     res.status(pixErrorStatus(error)).json({

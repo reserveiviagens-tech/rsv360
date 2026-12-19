@@ -9,6 +9,7 @@ import {
   SubscriptionPlanUpdateSchema,
 } from '../schemas/subscription-write.schema';
 import { badRequest as badRequestShared } from '../../../../../server/lib/bad-request';
+import { requireAuthenticatedEnterpriseId } from '../lib/authenticated-enterprise';
 
 const router = Router();
 const subscriptionService = new SubscriptionService();
@@ -19,8 +20,10 @@ function badRequest(res: import('express').Response, error: unknown) {
 
 router.post('/plans', async (req, res) => {
   try {
+    const enterpriseId = requireAuthenticatedEnterpriseId(req, res);
+    if (!enterpriseId) return;
     const parsed = SubscriptionPlanCreateSchema.parse(req.body);
-    const { enterpriseId, ...plan } = parsed;
+    const { enterpriseId: _ignoredBodyTenant, ...plan } = parsed;
     const result = await subscriptionService.createPlan(enterpriseId, plan);
     res.json(result);
   } catch (error) {
@@ -30,7 +33,9 @@ router.post('/plans', async (req, res) => {
 
 router.get('/plans', async (req, res) => {
   try {
-    const result = await subscriptionService.listPlans(req.query.enterpriseId as string);
+    const enterpriseId = requireAuthenticatedEnterpriseId(req, res);
+    if (!enterpriseId) return;
+    const result = await subscriptionService.listPlans(enterpriseId);
     res.json(result);
   } catch (error) {
     res.status(500).json({ error: (error as Error).message });
@@ -60,8 +65,10 @@ router.delete('/plans/:id', async (req, res) => {
 
 router.post('/', async (req, res) => {
   try {
+    const enterpriseId = requireAuthenticatedEnterpriseId(req, res);
+    if (!enterpriseId) return;
     const parsed = SubscriptionCreateSchema.parse(req.body);
-    const { enterpriseId, ...sub } = parsed;
+    const { enterpriseId: _ignoredBodyTenant, ...sub } = parsed;
     const result = await subscriptionService.createSubscription(enterpriseId, sub);
     res.json(result);
   } catch (error) {
@@ -71,7 +78,9 @@ router.post('/', async (req, res) => {
 
 router.get('/', async (req, res) => {
   try {
-    const result = await subscriptionService.listSubscriptions(req.query.enterpriseId as string);
+    const enterpriseId = requireAuthenticatedEnterpriseId(req, res);
+    if (!enterpriseId) return;
+    const result = await subscriptionService.listSubscriptions(enterpriseId);
     res.json(result);
   } catch (error) {
     res.status(500).json({ error: (error as Error).message });
@@ -80,7 +89,9 @@ router.get('/', async (req, res) => {
 
 router.get('/stats', async (req, res) => {
   try {
-    const result = await subscriptionService.getSubscriptionStats(req.query.enterpriseId as string);
+    const enterpriseId = requireAuthenticatedEnterpriseId(req, res);
+    if (!enterpriseId) return;
+    const result = await subscriptionService.getSubscriptionStats(enterpriseId);
     res.json(result);
   } catch (error) {
     res.status(500).json({ error: (error as Error).message });

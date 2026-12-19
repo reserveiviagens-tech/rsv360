@@ -3,6 +3,7 @@ import {
   PaymentService,
   PaymentProviderNotConfiguredError,
 } from '../services/payment.service';
+import { requireAuthenticatedEnterpriseId } from '../lib/authenticated-enterprise';
 
 const router = Router();
 const paymentService = new PaymentService();
@@ -14,7 +15,9 @@ function paymentErrorStatus(error: unknown): number {
 
 router.post('/', async (req, res) => {
   try {
-    const result = await paymentService.createPayment(req.body.enterpriseId, req.body);
+    const enterpriseId = requireAuthenticatedEnterpriseId(req, res);
+    if (!enterpriseId) return;
+    const result = await paymentService.createPayment(enterpriseId, req.body);
     res.json(result);
   } catch (error) {
     res.status(paymentErrorStatus(error)).json({
@@ -27,7 +30,9 @@ router.post('/', async (req, res) => {
 router.get('/', async (req, res) => {
   try {
     const filters = req.query;
-    const result = await paymentService.listPayments(req.query.enterpriseId as string, filters as any);
+    const enterpriseId = requireAuthenticatedEnterpriseId(req, res);
+    if (!enterpriseId) return;
+    const result = await paymentService.listPayments(enterpriseId, filters as any);
     res.json(result);
   } catch (error) {
     res.status(paymentErrorStatus(error)).json({
@@ -39,7 +44,9 @@ router.get('/', async (req, res) => {
 
 router.get('/:id', async (req, res) => {
   try {
-    const result = await paymentService.getPayment(req.query.enterpriseId as string, req.params.id);
+    const enterpriseId = requireAuthenticatedEnterpriseId(req, res);
+    if (!enterpriseId) return;
+    const result = await paymentService.getPayment(enterpriseId, req.params.id);
     if (!result) return res.status(404).json({ error: 'Payment not found' });
     res.json(result);
   } catch (error) {
@@ -52,7 +59,9 @@ router.get('/:id', async (req, res) => {
 
 router.post('/:id/cancel', async (req, res) => {
   try {
-    const result = await paymentService.cancelPayment(req.body.enterpriseId, req.params.id);
+    const enterpriseId = requireAuthenticatedEnterpriseId(req, res);
+    if (!enterpriseId) return;
+    const result = await paymentService.cancelPayment(enterpriseId, req.params.id);
     res.json(result);
   } catch (error) {
     res.status(paymentErrorStatus(error)).json({
@@ -83,7 +92,9 @@ router.get('/customer/:customerId', async (req, res) => {
 
 router.get('/stats', async (req, res) => {
   try {
-    const result = await paymentService.getPaymentStats(req.query.enterpriseId as string);
+    const enterpriseId = requireAuthenticatedEnterpriseId(req, res);
+    if (!enterpriseId) return;
+    const result = await paymentService.getPaymentStats(enterpriseId);
     res.json(result);
   } catch (error) {
     res.status(500).json({ error: (error as Error).message });

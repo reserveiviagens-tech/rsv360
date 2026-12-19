@@ -10,6 +10,7 @@ export function signStaffToken(overrides?: {
   role?: string;
   email?: string;
   name?: string;
+  enterpriseId?: string;
 }): string {
   return signJwt(
     {
@@ -17,6 +18,7 @@ export function signStaffToken(overrides?: {
       email: overrides?.email ?? 'agent@test.local',
       name: overrides?.name ?? 'Agent Test',
       role: overrides?.role ?? 'admin',
+      ...(overrides?.enterpriseId ? { enterpriseId: overrides.enterpriseId } : {}),
     },
     getTestJwtSecret(),
     3600,

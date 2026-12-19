@@ -1,5 +1,8 @@
 import request from 'supertest';
-import { authHeader } from '../../test/fase1-test-helpers';
+import { authHeader, signStaffToken } from '../../test/fase1-test-helpers';
+
+const TENANT = 'ent_1';
+const staffAuth = () => authHeader(signStaffToken({ enterpriseId: TENANT }));
 
 const fakePaymentProvider = {
   name: 'fake',
@@ -175,7 +178,7 @@ describe('Payments Integration', () => {
   it('cria e consulta pagamento via provider (sem mock silencioso)', async () => {
     const createResponse = await request(app)
       .post('/api/v1/payments/payments')
-      .set(authHeader())
+      .set(staffAuth())
       .send({
         enterpriseId: 'ent_1',
         amount: 150,
@@ -191,7 +194,7 @@ describe('Payments Integration', () => {
 
     const getResponse = await request(app)
       .get(`/api/v1/payments/payments/${createResponse.body.id}`)
-      .set(authHeader())
+      .set(staffAuth())
       .query({ enterpriseId: 'ent_1' });
 
     expect(getResponse.status).toBe(200);
@@ -201,7 +204,7 @@ describe('Payments Integration', () => {
   it('lista pagamentos e pix', async () => {
     const paymentsResponse = await request(app)
       .get('/api/v1/payments/payments')
-      .set(authHeader())
+      .set(staffAuth())
       .query({ enterpriseId: 'ent_1' });
 
     expect(paymentsResponse.status).toBe(200);
@@ -209,7 +212,7 @@ describe('Payments Integration', () => {
 
     const pixResponse = await request(app)
       .get('/api/v1/payments/pix')
-      .set(authHeader());
+      .set(staffAuth());
     // listPIXCharges is not on provider contract — explicit error, not silent mock (B3c)
     expect([200, 500, 503]).toContain(pixResponse.status);
     if (pixResponse.status === 200) {
@@ -222,7 +225,7 @@ describe('Payments Integration', () => {
   it('cria e atualiza cliente', async () => {
     const createResponse = await request(app)
       .post('/api/v1/payments/customers')
-      .set(authHeader())
+      .set(staffAuth())
       .send({ enterpriseId: 'ent_1', email: 'test@rsv360.com', name: 'Tester' });
 
     expect(createResponse.status).toBe(200);
@@ -230,7 +233,7 @@ describe('Payments Integration', () => {
 
     const updateResponse = await request(app)
       .put(`/api/v1/payments/customers/${createResponse.body.id}`)
-      .set(authHeader())
+      .set(staffAuth())
       .send({ name: 'Tester Updated' });
 
     expect(updateResponse.status).toBe(200);
@@ -264,5 +267,62 @@ describe('Payments Integration', () => {
     expect(response.body.url).toBeTruthy();
     expect(response.body.paymentId).toBeTruthy();
     expect(fakePaymentProvider.createCheckoutSession).toHaveBeenCalled();
+  });
+
+  it('recusa POST sem claim mesmo com enterpriseId no body', async () => {
+    const response = await request(app)
+      .post('/api/v1/payments/payments')
+      .set(authHeader())
+      .send({
+        enterpriseId: TENANT,
+        amount: 150,
+        currency: 'BRL',
+        customerId: 'cus_1',
+        paymentMethod: 'pix',
+      });
+
+    expect(response.status).toBe(403);
+    expect(response.body.code).toBe('ENTERPRISE_CLAIM_MISSING');
+  });
+
+  it('recusa query enterpriseId sem claim no JWT', async () => {
+    const response = await request(app)
+      .get('/api/v1/payments/payments')
+      .set(authHeader())
+      .query({ enterpriseId: TENANT });
+
+    expect(response.status).toBe(403);
+    expect(response.body.code).toBe('ENTERPRISE_CLAIM_MISSING');
+  });
+
+  it('recusa spoof de enterpriseId na query contra o claim autenticado', async () => {
+    const response = await request(app)
+      .get('/api/v1/payments/payments')
+      .set(staffAuth())
+      .query({ enterpriseId: 'ent_2' });
+
+    expect(response.status).toBe(403);
+    expect(response.body.code).toBe('ENTERPRISE_MISMATCH');
+  });
+
+  it('ignora enterpriseId do body e usa o claim autenticado', async () => {
+    fakePaymentProvider.createPayment.mockClear();
+    const response = await request(app)
+      .post('/api/v1/payments/payments')
+      .set(staffAuth())
+      .send({
+        enterpriseId: 'ent_spoof',
+        amount: 150,
+        currency: 'BRL',
+        customerId: 'cus_1',
+        paymentMethod: 'pix',
+      });
+
+    expect(response.status).toBe(200);
+    expect(fakePaymentProvider.createPayment).toHaveBeenCalledWith(
+      expect.objectContaining({
+        metadata: expect.objectContaining({ enterpriseId: TENANT }),
+      }),
+    );
   });
 });
