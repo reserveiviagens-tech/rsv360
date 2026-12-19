@@ -1,12 +1,15 @@
 import { Router } from 'express';
 import { CustomerService } from '../services/customer.service';
+import { requireAuthenticatedEnterpriseId } from '../lib/authenticated-enterprise';
 
 const router = Router();
 const customerService = new CustomerService();
 
 router.post('/', async (req, res) => {
   try {
-    const result = await customerService.createCustomer(req.body.enterpriseId, req.body);
+    const enterpriseId = requireAuthenticatedEnterpriseId(req, res);
+    if (!enterpriseId) return;
+    const result = await customerService.createCustomer(enterpriseId, req.body);
     res.json(result);
   } catch (error) {
     res.status(500).json({ error: (error as Error).message });
@@ -15,7 +18,9 @@ router.post('/', async (req, res) => {
 
 router.get('/', async (req, res) => {
   try {
-    const result = await customerService.listCustomers(req.query.enterpriseId as string);
+    const enterpriseId = requireAuthenticatedEnterpriseId(req, res);
+    if (!enterpriseId) return;
+    const result = await customerService.listCustomers(enterpriseId);
     res.json(result);
   } catch (error) {
     res.status(500).json({ error: (error as Error).message });
