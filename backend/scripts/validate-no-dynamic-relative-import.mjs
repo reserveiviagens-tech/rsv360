@@ -23,7 +23,7 @@ const SKIP_DIR_NAMES = new Set(['__tests__', 'test', 'node_modules', 'dist'])
 const SCAN_EXTENSIONS = new Set(['.ts', '.tsx', '.js', '.mjs', '.cjs'])
 
 /** Dynamic import of a relative module (./ or ../). Excludes `typeof import` type queries. */
-const DYNAMIC_RELATIVE_IMPORT = /\bimport\s*\(\s*['"](.\.?\/)/
+const DYNAMIC_RELATIVE_IMPORT = /\bimport\s*\(\s*['"](\.\.?\/)/
 
 function posixRel(filePath) {
   return path.relative(REPO_ROOT, filePath).split(path.sep).join('/')
