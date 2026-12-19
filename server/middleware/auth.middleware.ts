@@ -64,6 +64,16 @@ async function resolveAccessToken(
     return { ok: true, cached: false };
   }
 
+  // Guest portal tokens use Bearer portal_<opaque>. They are not staff JWTs.
+  // optionalJwt must ignore them so portalAuthMiddleware can validate the opaque token.
+  // authenticateJwt (required) still rejects them: staff routes never accept portal tokens.
+  if (token.startsWith('portal_')) {
+    if (options.required) {
+      return { ok: false, status: 401, error: 'Token inválido ou expirado' };
+    }
+    return { ok: true, cached: false };
+  }
+
   const payload = verifyAccessToken(token, getJwtSecret());
   if (!payload || payload.userId == null) {
     return { ok: false, status: 401, error: 'Token inválido ou expirado' };
