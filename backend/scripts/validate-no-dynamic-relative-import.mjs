@@ -23,7 +23,7 @@ const SKIP_DIR_NAMES = new Set(['__tests__', 'test', 'node_modules', 'dist'])
 const SCAN_EXTENSIONS = new Set(['.ts', '.tsx', '.js', '.mjs', '.cjs'])
 
 /** Dynamic import of a relative module (./ or ../). Excludes `typeof import` type queries. */
-const DYNAMIC_RELATIVE_IMPORT = /\bimport\s*\(\s*['"](\.\.?\/)/
+const DYNAMIC_RELATIVE_IMPORT = /\bimport\s*\(\s*['"](.\.?\/)/
 
 function posixRel(filePath) {
   return path.relative(REPO_ROOT, filePath).split(path.sep).join('/')
@@ -34,6 +34,8 @@ function shouldSkipDir(dirName) {
 }
 
 function shouldSkipFile(relPosix) {
+  // Declaration files contain TypeScript import types, not executable dynamic imports.
+  if (relPosix.endsWith('.d.ts')) return true
   if (ALLOWLIST_FILES.has(relPosix)) return true
   if (relPosix.includes('/__tests__/')) return true
   if (relPosix.endsWith('.test.ts') || relPosix.endsWith('.test.tsx')) return true
