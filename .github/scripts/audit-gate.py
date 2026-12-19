@@ -21,12 +21,28 @@ except Exception as e:
     print(f"::error::Failed to load audit JSON: {e}")
     sys.exit(2)
 
+if not isinstance(audit, dict):
+    print("::error::Audit JSON must be an object")
+    sys.exit(2)
+
+if audit.get('error'):
+    print(f"::error::npm audit returned an error payload: {audit.get('error')}")
+    sys.exit(2)
+
+if 'vulnerabilities' not in audit or not isinstance(audit.get('vulnerabilities'), dict):
+    print("::error::Audit JSON missing vulnerabilities object — refusing fail-open")
+    sys.exit(2)
+
+if 'metadata' not in audit or not isinstance(audit.get('metadata'), dict):
+    print("::error::Audit JSON missing metadata object — refusing fail-open")
+    sys.exit(2)
+
 allowed = {}
 if os.path.exists(allowlist_file):
     with open(allowlist_file) as f:
         allowed = json.load(f).get('allow', {})
 
-vulns = audit.get('vulnerabilities', {})
+vulns = audit['vulnerabilities']
 violations = []
 allowed_used = []
 
