@@ -524,27 +524,38 @@ export class CrmRepository {
     return clone(profile);
   }
 
-  async getProfile(id: number) {
-    const profile = this.guestProfiles.get(Number(id));
-    return profile ? clone(profile) : null;
+  private ownedGuestProfile(id: number, propertyId: unknown): GuestProfile | null {
+    const tenantId = Number(propertyId);
+    if (!Number.isInteger(tenantId) || tenantId <= 0) return null;
+    const existing = this.guestProfiles.get(Number(id));
+    if (!existing || !matchesPropertyId(existing.property_id, tenantId)) return null;
+    return existing;
   }
 
-  async updateProfile(id: number, data: Partial<GuestProfile>) {
-    const existing = this.guestProfiles.get(Number(id));
+  async getProfile(id: number, propertyId: number) {
+    const owned = this.ownedGuestProfile(id, propertyId);
+    return owned ? clone(owned) : null;
+  }
+
+  async updateProfile(id: number, data: Partial<GuestProfile>, propertyId: number) {
+    const existing = this.ownedGuestProfile(id, propertyId);
     if (!existing) return null;
+    const { property_id: _ignoredPropertyId, id: _ignoredId, ...safeUpdates } = data;
     const updated = {
       ...existing,
-      ...data,
-      tags: data.tags ?? existing.tags,
+      ...safeUpdates,
+      id: existing.id,
+      property_id: existing.property_id,
+      tags: safeUpdates.tags ?? existing.tags,
       updated_at: nowIso(),
     } as GuestProfile;
     this.guestProfiles.set(Number(id), updated);
-    await this.updateLifecycleStage(Number(id));
-    return clone(updated);
+    await this.updateLifecycleStage(Number(id), propertyId);
+    return clone(this.guestProfiles.get(Number(id)) as GuestProfile);
   }
 
-  async deleteProfile(id: number) {
-    const existing = this.guestProfiles.get(Number(id));
+  async deleteProfile(id: number, propertyId: number) {
+    const existing = this.ownedGuestProfile(id, propertyId);
     if (!existing) return false;
     existing.merged_into_id = -1;
     existing.updated_at = nowIso();
@@ -585,9 +596,10 @@ export class CrmRepository {
     return { data: all.slice(start, start + limit).map(clone), total: all.length };
   }
 
-  async mergeProfiles(keepId: number, mergeId: number) {
-    const keep = this.guestProfiles.get(Number(keepId));
-    const merge = this.guestProfiles.get(Number(mergeId));
+  async mergeProfiles(keepId: number, mergeId: number, propertyId: number) {
+    if (Number(keepId) === Number(mergeId)) return null;
+    const keep = this.ownedGuestProfile(keepId, propertyId);
+    const merge = this.ownedGuestProfile(mergeId, propertyId);
     if (!keep || !merge) return null;
     keep.total_stays += merge.total_stays;
     keep.total_revenue += merge.total_revenue;
@@ -598,13 +610,13 @@ export class CrmRepository {
     merge.is_blacklisted = true;
     merge.updated_at = nowIso();
     keep.updated_at = nowIso();
-    await this.updateLifecycleStage(keepId);
+    await this.updateLifecycleStage(keepId, propertyId);
     return clone(keep);
   }
 
-  async getGuestTimeline(guestId: number) {
-    const profile = this.guestProfiles.get(Number(guestId));
-    if (!profile) return [];
+  async getGuestTimeline(guestId: number, propertyId: number) {
+    const profile = this.ownedGuestProfile(guestId, propertyId);
+    if (!profile) return null;
     const timeline: Array<{ type: string; date: string; title: string; details?: string; icon: string }> = [
       { type: 'profile', date: profile.created_at, title: 'Perfil criado', details: `${profile.first_name} ${profile.last_name}`, icon: 'user' },
     ];
@@ -624,9 +636,9 @@ export class CrmRepository {
     return timeline.sort((left, right) => right.date.localeCompare(left.date));
   }
 
-  async updateLifecycleStage(guestId: number) {
-    const profile = this.guestProfiles.get(Number(guestId));
-    if (!profile) return 'prospect';
+  async updateLifecycleStage(guestId: number, propertyId: number) {
+    const profile = this.ownedGuestProfile(guestId, propertyId);
+    if (!profile) return null;
     const lastStayMonths = monthsSince(profile.last_stay_date);
     let stage: GuestProfile['lifecycle_stage'] = 'prospect';
     if (profile.total_stays <= 0) stage = 'prospect';

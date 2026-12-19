@@ -70,12 +70,14 @@ export const GuestMergeSchema = z
   .object({
     keepId: z.coerce.number().int().positive(),
     mergeId: z.coerce.number().int().positive(),
+    property_id: z.coerce.number().int().positive().optional(),
   })
   .strict();
 
 export const GuestVipSchema = z
   .object({
     is_vip: z.boolean().optional(),
+    property_id: z.coerce.number().int().positive().optional(),
   })
   .strict();
 
@@ -84,6 +86,7 @@ export const GuestBlacklistSchema = z
     is_blacklisted: z.boolean().optional(),
     blacklist_reason: z.string().max(2000).optional(),
     reason: z.string().max(2000).optional(),
+    property_id: z.coerce.number().int().positive().optional(),
   })
   .strict();
 
