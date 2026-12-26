@@ -10,6 +10,7 @@
   "scripts": {
     "dev": "tsx server.js",
     "migrate": "node scripts/migrate.mjs",
+    "migrate:preflight": "node scripts/drizzle-migrate-preflight.mjs",
     "db:validate-journal": "node scripts/validate-drizzle-journal.mjs && node scripts/validate-no-dynamic-relative-import.mjs",
     "validate:no-dynamic-relative-import": "node scripts/validate-no-dynamic-relative-import.mjs",
     "seed": "tsx src/db/seed.ts",
