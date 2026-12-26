@@ -59,17 +59,18 @@ const pool = new pg.Pool({ connectionString });
 async function main() {
   const client = await pool.connect();
   try {
-    const reg = await client.query(
-      `SELECT EXISTS (
-         SELECT 1 FROM information_schema.tables
-         WHERE table_schema = 'drizzle' AND table_name = '__drizzle_migrations'
-       ) AS ok`,
-    );
-    const hasMigrationsTable = reg.rows[0]?.ok === true;
-    if (!hasMigrationsTable) {
-      console.log('[preflight] drizzle.__drizzle_migrations: MISSING');
-      console.log(`[preflight] migrate would apply: ${entries.length} entries (empty DB path)`);
-      process.exit(2);
+    try {
+      await client.query(
+        'SELECT 1 FROM drizzle.__drizzle_migrations WHERE 1 = 0',
+      );
+    } catch (err) {
+      const code = err && typeof err === 'object' && 'code' in err ? err.code : '';
+      if (code === '42P01') {
+        console.log('[preflight] drizzle.__drizzle_migrations: MISSING');
+        console.log(`[preflight] migrate would apply: ${entries.length} entries (empty DB path)`);
+        process.exit(2);
+      }
+      throw err;
     }
 
     const lastRow = await client.query(
@@ -109,16 +110,12 @@ async function main() {
 
     console.log(`[preflight] journal entries: ${entries.length}`);
     console.log(`[preflight] DB rows: ${appliedSet.size}`);
-    const lastId = safeIntForLog(lastRow.rows[0]?.id);
-    const lastWhen = safeMillisForLog(lastCreatedAt);
-    console.log(
-      `[preflight] last created_at: ${lastWhen ?? 'none'} (id=${lastId ?? 'n/a'})`,
-    );
+    console.log('[preflight] queried drizzle.__drizzle_migrations for last tip');
     console.log(`[preflight] hash matches HEAD files (diagnostic): ${hashMatched.length}`);
     console.log(`[preflight] pending by Drizzle rule (when > last): ${pending.length}`);
 
     if (missingFiles.length) {
-      console.error('[preflight] missing SQL files:', missingFiles.join(', '));
+      console.error(`[preflight] missing SQL files count: ${missingFiles.length}`);
       process.exit(1);
     }
 
@@ -142,7 +139,7 @@ async function main() {
   }
 }
 
-main().catch((err) => {
-  console.error('[preflight] failed', err.message);
+main().catch(() => {
+  console.error('[preflight] failed (see internal logs)');
   process.exit(1);
 });
