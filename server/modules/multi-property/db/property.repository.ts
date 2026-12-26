@@ -1,10 +1,11 @@
 import { Pool } from 'pg';
-import type { Property, PropertyUser } from './schema';
+import type { EnterpriseUser, Property, PropertyUser } from './schema';
 
 const pool = process.env.DATABASE_URL ? new Pool({ connectionString: process.env.DATABASE_URL }) : null;
 
 /** Active membership per Drizzle 0070 (property_users). */
 const ACTIVE_MEMBERSHIP_WHERE = `is_active = true AND revoked_at IS NULL`;
+const ACTIVE_ENTERPRISE_MEMBERSHIP_WHERE = `status = 'active' AND revoked_at IS NULL`;
 
 function nowIso() {
   return new Date().toISOString();
@@ -45,7 +46,8 @@ export class PropertyRepository {
   private useFallback = false;
   private properties = new Map<number, Property>();
   private propertyUsers = new Map<number, PropertyUser>();
-  private nextId = { properties: 1, propertyUsers: 1 };
+  private enterpriseUsers = new Map<number, EnterpriseUser>();
+  private nextId = { properties: 1, propertyUsers: 1, enterpriseUsers: 1 };
 
   private usesSql(): boolean {
     return !this.useFallback && pool !== null;
@@ -59,8 +61,9 @@ export class PropertyRepository {
         return { fallback: true };
       }
 
-      // Membership DDL is versioned in Drizzle 0070 — do not create property_users at runtime.
+      // Membership DDL is versioned in Drizzle 0070 — do not create membership tables at runtime.
       await pool.query(`SELECT 1 FROM property_users LIMIT 0`);
+      await pool.query(`SELECT 1 FROM enterprise_users LIMIT 0`);
 
       const countResult = await pool.query(`select count(*)::int as count from properties`);
       if (toNumber(countResult.rows[0]?.count) === 0) {
@@ -79,6 +82,8 @@ export class PropertyRepository {
     return {
       id: toNumber(row.id),
       owner_id: toNumber(row.owner_id),
+      enterprise_id:
+        row.enterprise_id !== null && row.enterprise_id !== undefined ? toNumber(row.enterprise_id) : undefined,
       name: String(row.name || 'Propriedade'),
       slug: row.slug || undefined,
       type: row.type || 'hotel',
@@ -101,6 +106,20 @@ export class PropertyRepository {
       amenities: Array.isArray(row.amenities) ? row.amenities : JSON.parse(row.amenities || '[]'),
       settings: typeof row.settings === 'object' ? row.settings : JSON.parse(row.settings || '{}'),
       is_active: row.is_active !== false,
+      created_at: row.created_at ? new Date(row.created_at).toISOString() : nowIso(),
+      updated_at: row.updated_at ? new Date(row.updated_at).toISOString() : nowIso(),
+    };
+  }
+
+  private enterpriseUserFromRow(row: any): EnterpriseUser {
+    return {
+      id: toNumber(row.id),
+      user_id: toNumber(row.user_id),
+      enterprise_id: toNumber(row.enterprise_id),
+      role: row.role || 'viewer',
+      status: row.status || 'active',
+      invited_by: row.invited_by !== null && row.invited_by !== undefined ? toNumber(row.invited_by) : undefined,
+      revoked_at: row.revoked_at || undefined,
       created_at: row.created_at ? new Date(row.created_at).toISOString() : nowIso(),
       updated_at: row.updated_at ? new Date(row.updated_at).toISOString() : nowIso(),
     };
@@ -148,6 +167,8 @@ export class PropertyRepository {
     const property: Property = {
       id: this.nextId.properties++,
       owner_id: toNumber(data.owner_id, 1),
+      enterprise_id:
+        data.enterprise_id !== undefined && data.enterprise_id !== null ? toNumber(data.enterprise_id) : undefined,
       name: String(data.name || 'Propriedade'),
       slug: data.slug || slugify(String(data.name || 'Propriedade')),
       type: (data.type || 'hotel') as Property['type'],
@@ -373,8 +394,50 @@ export class PropertyRepository {
     return properties[0]?.id ?? null;
   }
 
+  async getEnterpriseUserAccess(userId: number, enterpriseId: number): Promise<EnterpriseUser | null> {
+    if (this.usesSql()) {
+      const result = await pool!.query(
+        `SELECT * FROM enterprise_users WHERE user_id = $1 AND enterprise_id = $2 AND ${ACTIVE_ENTERPRISE_MEMBERSHIP_WHERE} LIMIT 1`,
+        [Number(userId), Number(enterpriseId)],
+      );
+      return result.rows[0] ? clone(this.enterpriseUserFromRow(result.rows[0])) : null;
+    }
+    const found = Array.from(this.enterpriseUsers.values()).find(
+      (item) =>
+        item.user_id === Number(userId) &&
+        item.enterprise_id === Number(enterpriseId) &&
+        item.status === 'active',
+    );
+    return found ? clone(found) : null;
+  }
+
+  async validateEnterpriseAccess(userId: number, enterpriseId: number): Promise<boolean> {
+    return Boolean(await this.getEnterpriseUserAccess(userId, enterpriseId));
+  }
+
+  async listEnterpriseIdsForUser(userId: number): Promise<number[]> {
+    if (this.usesSql()) {
+      const result = await pool!.query(
+        `SELECT enterprise_id FROM enterprise_users WHERE user_id = $1 AND ${ACTIVE_ENTERPRISE_MEMBERSHIP_WHERE} ORDER BY enterprise_id`,
+        [Number(userId)],
+      );
+      return result.rows.map((row) => toNumber(row.enterprise_id)).filter((id) => id > 0);
+    }
+    return Array.from(this.enterpriseUsers.values())
+      .filter((item) => item.user_id === Number(userId) && item.status === 'active')
+      .map((item) => item.enterprise_id);
+  }
+
   async validateUserAccess(propertyId: number, userId: number): Promise<boolean> {
-    return Boolean(await this.getUserAccess(propertyId, userId));
+    if (await this.getUserAccess(propertyId, userId)) {
+      return true;
+    }
+    const property = await this.getProperty(propertyId);
+    const enterpriseId = property?.enterprise_id;
+    if (enterpriseId != null && Number(enterpriseId) > 0) {
+      return this.validateEnterpriseAccess(userId, Number(enterpriseId));
+    }
+    return false;
   }
 
   async getPropertyStats(propertyId: number): Promise<any> {
@@ -418,6 +481,7 @@ export class PropertyRepository {
     const property: Property = {
       id: 1,
       owner_id: 1,
+      enterprise_id: 1,
       name: 'Propriedade Principal',
       slug: 'propriedade-principal',
       type: 'hotel',
@@ -446,6 +510,17 @@ export class PropertyRepository {
     };
     this.propertyUsers.set(1, link);
     this.nextId.propertyUsers = 2;
+    const enterpriseLink: EnterpriseUser = {
+      id: 1,
+      user_id: 1,
+      enterprise_id: 1,
+      role: 'owner',
+      status: 'active',
+      created_at: nowIso(),
+      updated_at: nowIso(),
+    };
+    this.enterpriseUsers.set(1, enterpriseLink);
+    this.nextId.enterpriseUsers = 2;
   }
 }
 

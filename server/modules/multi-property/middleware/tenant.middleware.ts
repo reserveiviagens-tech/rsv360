@@ -7,7 +7,7 @@ export function createTenantMiddleware(repo: PropertyRepository) {
       const headerPropertyId = req.header('x-property-id');
       const queryPropertyId = (req.query as any)?.property_id;
       const requestedPropertyId = headerPropertyId || queryPropertyId;
-      const userId = Number((req as any).user?.id || req.header('x-user-id') || 0) || undefined;
+      const userId = Number((req as any).user?.id || 0) || undefined;
 
       if (requestedPropertyId) {
         const propertyId = Number(requestedPropertyId);
