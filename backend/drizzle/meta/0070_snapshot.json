@@ -1,0 +1,14 @@
+{
+  "id": "b0070-0070-4070-8070-000000000070",
+  "prevId": "b0069-0069-4069-8069-000000000069",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {},
+  "enums": {},
+  "schemas": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "customTypes": {}
+}
