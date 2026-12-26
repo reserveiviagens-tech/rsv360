@@ -1,0 +1,21 @@
+environment	section	object	key	value	note
+S	RUN		collected_at	2026-12-26T22:23:15.825Z	UTC
+S	RUN		ref_commit	1c7e61f5b3c5afc3edca6f18d840eea1f4cfd745	
+S	RUN		artifact	pg5-validation-rls-policies-S.tsv	
+S	TABLE	enterprises	state	PRESENT	
+S	TABLE	properties	state	PRESENT	
+S	TABLE	users	state	PRESENT	
+S	TABLE	customers	state	PRESENT	
+S	TABLE	enterprise_users	state	ABSENT	
+S	TABLE	property_users	state	ABSENT	
+S	TABLE	customer_tenant_relationships	state	ABSENT	
+S	RLS_TABLE	customers	relrowsecurity	false	
+S	RLS_TABLE	enterprises	relrowsecurity	false	
+S	RLS_TABLE	properties	relrowsecurity	false	
+S	RLS_TABLE	users	relrowsecurity	false	
+S	RLS_TABLE	customers	forcerowsecurity	false	
+S	RLS_TABLE	enterprises	forcerowsecurity	false	
+S	RLS_TABLE	properties	forcerowsecurity	false	
+S	RLS_TABLE	users	forcerowsecurity	false	
+S	RLS_SCAN		policy_count	0	tables=enterprises,properties,users,customers
+S	RUN		tsv_sha256	e830cbaa017454abc7758a439055e742d17a108e20e98d110babe8d648f0a0cf	
