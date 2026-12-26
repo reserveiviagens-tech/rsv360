@@ -1,0 +1,7 @@
+﻿bash : docs/dev/d1-drizzle-reconcile-readonly.sh: line 11: cd: /opt/rsv360-staging: No such file or directory
+No C:\Users\RSV 360\AppData\Local\Temp\ps-script-fccc761f-7bda-4a3f-8bd0-7d9bd1ef9ebb.ps1:676 caractere:131
++ ... G_PATH='.'; bash docs/dev/d1-drizzle-reconcile-readonly.sh 2>&1 | Out ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (docs/dev/d1-dri...le or directory:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
