@@ -1,5 +1,7 @@
 import { Router } from 'express';
 import { authenticateJwt, requireRole } from '../../../middleware/auth.middleware';
+import { propertyRepository } from '../../multi-property/db/property.repository';
+import { createBindAuthorizedContextMiddleware } from '../../multi-property/middleware/authorized-context.middleware';
 import guestsRoutes from './guest-profiles.routes';
 import loyaltyRoutes from './loyalty.routes';
 import campaignsRoutes from './campaigns.routes';
@@ -30,16 +32,10 @@ router.get('/health', (_req, res) => {
 /** Fail-closed: staff JWT required for all CRM data routes. */
 router.use(authenticateJwt);
 router.use(requireRole('admin', 'manager'));
-
-router.use((req, _res, next) => {
-  const propertyId = (req as any).propertyId;
-  if (propertyId !== undefined) {
-    (req.query as any).property_id = (req.query as any).property_id || String(propertyId);
-    if (req.body && typeof req.body === 'object' && !Array.isArray(req.body)) {
-      (req.body as any).property_id = (req.body as any).property_id || propertyId;
-    }
-  }
-  next();
+/** ADR-004 — context after JWT; guests require explicit property membership. */
+router.use((req, res, next) => {
+  const requireProperty = req.path === '/guests' || req.path.startsWith('/guests/');
+  return createBindAuthorizedContextMiddleware(propertyRepository, { requireProperty })(req, res, next);
 });
 
 router.use('/guests', guestsRoutes);

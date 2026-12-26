@@ -41,8 +41,7 @@ async function createApp() {
   app.use(express.json());
   app.use(express.urlencoded({ extended: false }));
 
-  let tenantMiddleware = (req, _res, next) => {
-    req.propertyId = 1;
+  let tenantMiddleware = (_req, _res, next) => {
     next();
   };
 

@@ -1,6 +1,7 @@
 export interface Property {
   id: number;
   owner_id: number;
+  enterprise_id?: number;
   name: string;
   slug?: string;
   type: 'hotel' | 'pousada' | 'hostel' | 'resort' | 'aparthotel' | 'camping';
@@ -23,6 +24,18 @@ export interface Property {
   amenities?: string[];
   settings?: Record<string, any>;
   is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface EnterpriseUser {
+  id: number;
+  user_id: number;
+  enterprise_id: number;
+  role: 'owner' | 'admin' | 'manager' | 'viewer';
+  status: 'active' | 'inactive' | 'suspended' | 'revoked';
+  invited_by?: number;
+  revoked_at?: string;
   created_at: string;
   updated_at: string;
 }
