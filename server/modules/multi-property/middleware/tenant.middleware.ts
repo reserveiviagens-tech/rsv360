@@ -25,15 +25,23 @@ export function createTenantMiddleware(repo: PropertyRepository) {
       }
 
       if (userId) {
-        req.propertyId = await repo.getDefaultPropertyForUser(userId);
+        const defaultPropertyId = await repo.getDefaultPropertyForUser(userId);
+        if (defaultPropertyId == null) {
+          return res.status(403).json({
+            error: 'Nenhuma propriedade no contexto',
+            code: 'PROPERTY_CONTEXT_REQUIRED',
+          });
+        }
+        req.propertyId = defaultPropertyId;
         return next();
       }
 
-      req.propertyId = 1;
       return next();
     } catch {
-      req.propertyId = 1;
-      return next();
+      return res.status(500).json({
+        error: 'Falha ao resolver contexto de propriedade',
+        code: 'PROPERTY_CONTEXT_ERROR',
+      });
     }
   };
 }
