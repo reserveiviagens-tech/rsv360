@@ -491,6 +491,20 @@
       "when": 1788578000000,
       "tag": "0070_tenancy_membership",
       "breakpoints": true
+    },
+    {
+      "idx": 70,
+      "version": "7",
+      "when": 1788579000000,
+      "tag": "0071_customer_tenant_relationships",
+      "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1788580000000,
+      "tag": "0072_rls_phase2_prep",
+      "breakpoints": true
     }
   ]
 }
