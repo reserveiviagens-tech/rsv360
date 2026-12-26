@@ -3,6 +3,9 @@ import type { Property, PropertyUser } from './schema';
 
 const pool = process.env.DATABASE_URL ? new Pool({ connectionString: process.env.DATABASE_URL }) : null;
 
+/** Active membership per Drizzle 0070 (property_users). */
+const ACTIVE_MEMBERSHIP_WHERE = `is_active = true AND revoked_at IS NULL`;
+
 function nowIso() {
   return new Date().toISOString();
 }
@@ -25,11 +28,28 @@ function toNumber(value: any, fallback = 0) {
   return Number.isFinite(parsed) ? parsed : fallback;
 }
 
+function parsePermissions(value: unknown): string[] {
+  if (Array.isArray(value)) return value.map(String);
+  if (typeof value === 'string') {
+    try {
+      const parsed = JSON.parse(value);
+      return Array.isArray(parsed) ? parsed.map(String) : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
 export class PropertyRepository {
   private useFallback = false;
   private properties = new Map<number, Property>();
   private propertyUsers = new Map<number, PropertyUser>();
   private nextId = { properties: 1, propertyUsers: 1 };
+
+  private usesSql(): boolean {
+    return !this.useFallback && pool !== null;
+  }
 
   async init() {
     try {
@@ -39,92 +59,8 @@ export class PropertyRepository {
         return { fallback: true };
       }
 
-      await pool.query(`
-        create table if not exists properties (
-          id serial primary key,
-          owner_id integer not null,
-          name varchar(200) not null,
-          slug varchar(100),
-          type varchar(50) default 'hotel',
-          description text,
-          address_street varchar(255),
-          address_city varchar(100),
-          address_state varchar(50),
-          address_zip varchar(20),
-          address_country varchar(50) default 'Brasil',
-          phone varchar(50),
-          email varchar(255),
-          website varchar(255),
-          logo_url text,
-          timezone varchar(50) default 'America/Sao_Paulo',
-          currency varchar(3) default 'BRL',
-          check_in_time time default '14:00',
-          check_out_time time default '12:00',
-          total_rooms integer default 0,
-          star_rating integer,
-          amenities text default '[]',
-          settings text default '{}',
-          is_active boolean default true,
-          created_at timestamp default now(),
-          updated_at timestamp default now()
-        )
-      `);
-      await pool.query(`
-        create table if not exists property_users (
-          id serial primary key,
-          property_id integer references properties(id) on delete cascade,
-          user_id integer not null,
-          role varchar(30) default 'staff',
-          permissions text default '[]',
-          invited_by integer,
-          invited_at timestamp,
-          accepted_at timestamp,
-          is_active boolean default true,
-          created_at timestamp default now(),
-          updated_at timestamp default now(),
-          unique(property_id, user_id)
-        )
-      `);
-      for (const column of [
-        'slug varchar(100)',
-        "type varchar(50) default 'hotel'",
-        'description text',
-        'address_street varchar(255)',
-        'address_city varchar(100)',
-        'address_state varchar(50)',
-        'address_zip varchar(20)',
-        "address_country varchar(50) default 'Brasil'",
-        'phone varchar(50)',
-        'email varchar(255)',
-        'website varchar(255)',
-        'logo_url text',
-        "timezone varchar(50) default 'America/Sao_Paulo'",
-        "currency varchar(3) default 'BRL'",
-        "check_in_time time default '14:00'",
-        "check_out_time time default '12:00'",
-        'total_rooms integer default 0',
-        'star_rating integer',
-        "amenities text default '[]'",
-        "settings text default '{}'",
-        'is_active boolean default true',
-        'created_at timestamp default now()',
-        'updated_at timestamp default now()',
-      ]) {
-        await pool.query(`alter table if exists properties add column if not exists ${column}`);
-      }
-      for (const column of [
-        'property_id integer',
-        "role varchar(30) default 'staff'",
-        "permissions text default '[]'",
-        'invited_by integer',
-        'invited_at timestamp',
-        'accepted_at timestamp',
-        'is_active boolean default true',
-        'created_at timestamp default now()',
-        'updated_at timestamp default now()',
-      ]) {
-        await pool.query(`alter table if exists property_users add column if not exists ${column}`);
-      }
+      // Membership DDL is versioned in Drizzle 0070 — do not create property_users at runtime.
+      await pool.query(`SELECT 1 FROM property_users LIMIT 0`);
 
       const countResult = await pool.query(`select count(*)::int as count from properties`);
       if (toNumber(countResult.rows[0]?.count) === 0) {
@@ -176,7 +112,7 @@ export class PropertyRepository {
       property_id: toNumber(row.property_id),
       user_id: toNumber(row.user_id),
       role: row.role || 'staff',
-      permissions: Array.isArray(row.permissions) ? row.permissions : JSON.parse(row.permissions || '[]'),
+      permissions: parsePermissions(row.permissions),
       invited_by: row.invited_by !== null && row.invited_by !== undefined ? toNumber(row.invited_by) : undefined,
       invited_at: row.invited_at || undefined,
       accepted_at: row.accepted_at || undefined,
@@ -187,6 +123,28 @@ export class PropertyRepository {
   }
 
   async createProperty(data: Partial<Property>): Promise<Property> {
+    if (this.usesSql()) {
+      const result = await pool!.query(
+        `INSERT INTO properties (owner_id, name, slug, type, address_city, address_state, address_country, timezone, currency, total_rooms, is_active)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+         RETURNING *`,
+        [
+          toNumber(data.owner_id, 1),
+          String(data.name || 'Propriedade'),
+          data.slug || slugify(String(data.name || 'Propriedade')),
+          data.type || 'hotel',
+          data.address_city ?? null,
+          data.address_state ?? null,
+          data.address_country || 'Brasil',
+          data.timezone || 'America/Sao_Paulo',
+          data.currency || 'BRL',
+          toNumber(data.total_rooms, 0),
+          data.is_active ?? true,
+        ],
+      );
+      return clone(this.propertyFromRow(result.rows[0]));
+    }
+
     const property: Property = {
       id: this.nextId.properties++,
       owner_id: toNumber(data.owner_id, 1),
@@ -220,19 +178,42 @@ export class PropertyRepository {
   }
 
   async getProperty(id: number): Promise<Property | null> {
+    if (this.usesSql()) {
+      const result = await pool!.query(`SELECT * FROM properties WHERE id = $1`, [Number(id)]);
+      return result.rows[0] ? clone(this.propertyFromRow(result.rows[0])) : null;
+    }
     const property = this.properties.get(Number(id));
     return property ? clone(property) : null;
   }
 
   async updateProperty(id: number, data: Partial<Property>): Promise<Property | null> {
-    const existing = this.properties.get(Number(id));
-    if (!existing) return null;
-    const updated = { ...existing, ...data, updated_at: nowIso() } as Property;
+    if (this.usesSql()) {
+      const existing = await this.getProperty(id);
+      if (!existing) return null;
+      const merged = { ...existing, ...data };
+      const result = await pool!.query(
+        `UPDATE properties SET name = $2, slug = $3, type = $4, is_active = $5, updated_at = now()
+         WHERE id = $1
+         RETURNING *`,
+        [Number(id), merged.name, merged.slug ?? null, merged.type, merged.is_active],
+      );
+      return result.rows[0] ? clone(this.propertyFromRow(result.rows[0])) : null;
+    }
+    const existingMem = this.properties.get(Number(id));
+    if (!existingMem) return null;
+    const updated = { ...existingMem, ...data, updated_at: nowIso() } as Property;
     this.properties.set(Number(id), updated);
     return clone(updated);
   }
 
   async deleteProperty(id: number): Promise<boolean> {
+    if (this.usesSql()) {
+      const result = await pool!.query(
+        `UPDATE properties SET is_active = false, updated_at = now() WHERE id = $1 AND is_active = true RETURNING id`,
+        [Number(id)],
+      );
+      return result.rowCount !== null && result.rowCount > 0;
+    }
     const existing = this.properties.get(Number(id));
     if (!existing) return false;
     this.properties.set(Number(id), { ...existing, is_active: false, updated_at: nowIso() });
@@ -240,27 +221,65 @@ export class PropertyRepository {
   }
 
   async listPropertiesByUser(userId: number): Promise<Array<Property & { role: string }>> {
+    if (this.usesSql()) {
+      const result = await pool!.query(
+        `SELECT p.*, pu.role AS membership_role
+         FROM property_users pu
+         INNER JOIN properties p ON p.id = pu.property_id
+         WHERE pu.user_id = $1 AND pu.is_active = true AND pu.revoked_at IS NULL AND p.is_active = true
+         ORDER BY p.id ASC`,
+        [Number(userId)],
+      );
+      return result.rows.map((row) => {
+        const { membership_role, ...propertyRow } = row;
+        return {
+          ...this.propertyFromRow(propertyRow),
+          role: String(membership_role || row.role || 'staff'),
+        };
+      });
+    }
+
     const result: Array<Property & { role: string }> = [];
     for (const link of this.propertyUsers.values()) {
       if (link.user_id === Number(userId) && link.is_active) {
         const property = this.properties.get(link.property_id);
-        if (property && property.is_active) result.push({ ...clone(property), role: link.role } as Property & { role: string });
+        if (property && property.is_active) {
+          result.push({ ...clone(property), role: link.role } as Property & { role: string });
+        }
       }
-    }
-    if (!result.length && this.properties.size) {
-      const first = Array.from(this.properties.values()).find((property) => property.is_active);
-      if (first) result.push({ ...clone(first), role: 'owner' } as Property & { role: string });
     }
     return result;
   }
 
   async getPropertyBySlug(slug: string): Promise<Property | null> {
+    if (this.usesSql()) {
+      const result = await pool!.query(`SELECT * FROM properties WHERE slug = $1 AND is_active = true LIMIT 1`, [slug]);
+      return result.rows[0] ? clone(this.propertyFromRow(result.rows[0])) : null;
+    }
     const found = Array.from(this.properties.values()).find((property) => property.slug === slug);
     return found ? clone(found) : null;
   }
 
   async addUserToProperty(propertyId: number, userId: number, role: string): Promise<PropertyUser> {
-    const existing = Array.from(this.propertyUsers.values()).find((item) => item.property_id === Number(propertyId) && item.user_id === Number(userId));
+    if (this.usesSql()) {
+      const result = await pool!.query(
+        `INSERT INTO property_users (property_id, user_id, role, permissions, invited_at, accepted_at, is_active, revoked_at, updated_at)
+         VALUES ($1, $2, $3, '[]'::jsonb, now(), now(), true, NULL, now())
+         ON CONFLICT (property_id, user_id) DO UPDATE SET
+           role = EXCLUDED.role,
+           is_active = true,
+           revoked_at = NULL,
+           accepted_at = COALESCE(property_users.accepted_at, now()),
+           updated_at = now()
+         RETURNING *`,
+        [Number(propertyId), Number(userId), role],
+      );
+      return clone(this.propertyUserFromRow(result.rows[0]));
+    }
+
+    const existing = Array.from(this.propertyUsers.values()).find(
+      (item) => item.property_id === Number(propertyId) && item.user_id === Number(userId),
+    );
     const record: PropertyUser = existing || {
       id: this.nextId.propertyUsers++,
       property_id: Number(propertyId),
@@ -282,14 +301,36 @@ export class PropertyRepository {
   }
 
   async removeUserFromProperty(propertyId: number, userId: number): Promise<boolean> {
-    const found = Array.from(this.propertyUsers.values()).find((item) => item.property_id === Number(propertyId) && item.user_id === Number(userId));
+    if (this.usesSql()) {
+      const result = await pool!.query(
+        `UPDATE property_users SET is_active = false, revoked_at = now(), updated_at = now()
+         WHERE property_id = $1 AND user_id = $2 AND ${ACTIVE_MEMBERSHIP_WHERE}
+         RETURNING id`,
+        [Number(propertyId), Number(userId)],
+      );
+      return result.rowCount !== null && result.rowCount > 0;
+    }
+    const found = Array.from(this.propertyUsers.values()).find(
+      (item) => item.property_id === Number(propertyId) && item.user_id === Number(userId),
+    );
     if (!found) return false;
     this.propertyUsers.set(found.id, { ...found, is_active: false, updated_at: nowIso() });
     return true;
   }
 
   async updateUserRole(propertyId: number, userId: number, role: string): Promise<PropertyUser | null> {
-    const found = Array.from(this.propertyUsers.values()).find((item) => item.property_id === Number(propertyId) && item.user_id === Number(userId));
+    if (this.usesSql()) {
+      const result = await pool!.query(
+        `UPDATE property_users SET role = $3, updated_at = now()
+         WHERE property_id = $1 AND user_id = $2 AND ${ACTIVE_MEMBERSHIP_WHERE}
+         RETURNING *`,
+        [Number(propertyId), Number(userId), role],
+      );
+      return result.rows[0] ? clone(this.propertyUserFromRow(result.rows[0])) : null;
+    }
+    const found = Array.from(this.propertyUsers.values()).find(
+      (item) => item.property_id === Number(propertyId) && item.user_id === Number(userId),
+    );
     if (!found) return null;
     const updated = { ...found, role: role as PropertyUser['role'], updated_at: nowIso() };
     this.propertyUsers.set(found.id, updated);
@@ -297,13 +338,29 @@ export class PropertyRepository {
   }
 
   async listPropertyUsers(propertyId: number): Promise<PropertyUser[]> {
+    if (this.usesSql()) {
+      const result = await pool!.query(
+        `SELECT * FROM property_users WHERE property_id = $1 AND ${ACTIVE_MEMBERSHIP_WHERE} ORDER BY id`,
+        [Number(propertyId)],
+      );
+      return result.rows.map((row) => clone(this.propertyUserFromRow(row)));
+    }
     return Array.from(this.propertyUsers.values())
       .filter((item) => item.property_id === Number(propertyId) && item.is_active)
       .map((item) => clone(item));
   }
 
   async getUserAccess(propertyId: number, userId: number): Promise<PropertyUser | null> {
-    const found = Array.from(this.propertyUsers.values()).find((item) => item.property_id === Number(propertyId) && item.user_id === Number(userId) && item.is_active);
+    if (this.usesSql()) {
+      const result = await pool!.query(
+        `SELECT * FROM property_users WHERE property_id = $1 AND user_id = $2 AND ${ACTIVE_MEMBERSHIP_WHERE} LIMIT 1`,
+        [Number(propertyId), Number(userId)],
+      );
+      return result.rows[0] ? clone(this.propertyUserFromRow(result.rows[0])) : null;
+    }
+    const found = Array.from(this.propertyUsers.values()).find(
+      (item) => item.property_id === Number(propertyId) && item.user_id === Number(userId) && item.is_active,
+    );
     return found ? clone(found) : null;
   }
 
@@ -311,9 +368,9 @@ export class PropertyRepository {
     return this.listPropertiesByUser(userId);
   }
 
-  async getDefaultPropertyForUser(userId: number): Promise<number> {
+  async getDefaultPropertyForUser(userId: number): Promise<number | null> {
     const properties = await this.listPropertiesByUser(userId);
-    return properties[0]?.id || 1;
+    return properties[0]?.id ?? null;
   }
 
   async validateUserAccess(propertyId: number, userId: number): Promise<boolean> {
@@ -345,13 +402,14 @@ export class PropertyRepository {
     const result = await pool.query(
       `insert into properties (owner_id, name, slug, type, address_city, address_state, address_country, timezone, currency, total_rooms, is_active)
        values (1, 'Propriedade Principal', 'propriedade-principal', 'hotel', 'São Paulo', 'SP', 'Brasil', 'America/Sao_Paulo', 'BRL', 50, true)
-       returning *`
+       returning *`,
     );
     const property = this.propertyFromRow(result.rows[0]);
     await pool.query(
       `insert into property_users (property_id, user_id, role, accepted_at, is_active)
-       values ($1, 1, 'owner', now(), true)`,
-      [property.id]
+       values ($1, 1, 'owner', now(), true)
+       on conflict (property_id, user_id) do nothing`,
+      [property.id],
     );
   }
 
