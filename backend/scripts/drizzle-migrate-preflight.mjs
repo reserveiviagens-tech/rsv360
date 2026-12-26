@@ -5,7 +5,7 @@
  */
 import { createHash } from 'node:crypto';
 import { readFileSync, existsSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { config as loadDotenv } from 'dotenv';
 import pg from 'pg';
@@ -24,6 +24,29 @@ if (!connectionString) {
 
 const migrationsFolder = join(backendRoot, 'drizzle');
 const journalPath = join(migrationsFolder, 'meta', '_journal.json');
+const DRIZZLE_TAG_RE = /^[0-9]{4}_[a-z0-9_]+$/i;
+
+function resolveSqlPath(tag) {
+  if (typeof tag !== 'string' || !DRIZZLE_TAG_RE.test(tag)) {
+    return null;
+  }
+  const root = resolve(migrationsFolder);
+  const resolved = resolve(root, `${tag}.sql`);
+  const rel = relative(root, resolved);
+  if (!rel || rel.startsWith('..') || rel.includes('..')) {
+    return null;
+  }
+  return resolved;
+}
+
+function safeIntForLog(value) {
+  return typeof value === 'number' && Number.isInteger(value) ? value : null;
+}
+
+function safeMillisForLog(value) {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
 const journal = JSON.parse(readFileSync(journalPath, 'utf8'));
 const entries = journal.entries ?? [];
 
@@ -37,9 +60,13 @@ async function main() {
   const client = await pool.connect();
   try {
     const reg = await client.query(
-      `SELECT to_regclass('drizzle.__drizzle_migrations') IS NOT NULL AS exists`,
+      `SELECT EXISTS (
+         SELECT 1 FROM information_schema.tables
+         WHERE table_schema = 'drizzle' AND table_name = '__drizzle_migrations'
+       ) AS ok`,
     );
-    if (!reg.rows[0]?.exists) {
+    const hasMigrationsTable = reg.rows[0]?.ok === true;
+    if (!hasMigrationsTable) {
       console.log('[preflight] drizzle.__drizzle_migrations: MISSING');
       console.log(`[preflight] migrate would apply: ${entries.length} entries (empty DB path)`);
       process.exit(2);
@@ -65,8 +92,8 @@ async function main() {
     const missingFiles = [];
 
     for (const entry of entries) {
-      const sqlPath = join(migrationsFolder, `${entry.tag}.sql`);
-      if (!existsSync(sqlPath)) {
+      const sqlPath = resolveSqlPath(entry.tag);
+      if (!sqlPath || !existsSync(sqlPath)) {
         missingFiles.push(entry.tag);
         continue;
       }
@@ -82,8 +109,10 @@ async function main() {
 
     console.log(`[preflight] journal entries: ${entries.length}`);
     console.log(`[preflight] DB rows: ${appliedSet.size}`);
+    const lastId = safeIntForLog(lastRow.rows[0]?.id);
+    const lastWhen = safeMillisForLog(lastCreatedAt);
     console.log(
-      `[preflight] last created_at: ${lastCreatedAt ?? 'none'} (id=${lastRow.rows[0]?.id ?? 'n/a'})`,
+      `[preflight] last created_at: ${lastWhen ?? 'none'} (id=${lastId ?? 'n/a'})`,
     );
     console.log(`[preflight] hash matches HEAD files (diagnostic): ${hashMatched.length}`);
     console.log(`[preflight] pending by Drizzle rule (when > last): ${pending.length}`);
@@ -94,7 +123,10 @@ async function main() {
     }
 
     for (const p of pending) {
-      console.log(`  pending idx=${p.idx} tag=${p.tag} when=${p.when}`);
+      const tag = typeof p.tag === 'string' && DRIZZLE_TAG_RE.test(p.tag) ? p.tag : 'invalid-tag';
+      const idx = safeIntForLog(p.idx);
+      const when = safeMillisForLog(p.when);
+      console.log(`  pending idx=${idx ?? 'n/a'} tag=${tag} when=${when ?? 'n/a'}`);
     }
 
     if (pending.length === 0) {
