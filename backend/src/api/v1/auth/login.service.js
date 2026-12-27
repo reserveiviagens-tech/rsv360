@@ -1,6 +1,5 @@
 const { getJwtSecret } = require('@rsv360/shared');
 const bcrypt = require('bcryptjs');
-const crypto = require('crypto');
 const { signJwt } = require('./jwt-verify');
 const { signAccessTokenBound } = require('./dpop.service');
 const { isDbRefreshEnabled } = require('./refresh-token.service');
@@ -14,7 +13,7 @@ async function comparePassword(password, passwordHash) {
   if (passwordHash.startsWith('$2')) {
     return bcrypt.compare(password, passwordHash);
   }
-  return crypto.createHash('sha256').update(password).digest('hex') === passwordHash;
+  return false;
 }
 
 function getStoredPasswordHash(user) {

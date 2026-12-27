@@ -1,0 +1,29 @@
+environment	section	object	key	value	note
+S	RUN		collected_at	2026-12-27T12:39:39Z	UTC
+S	RUN		ref_commit	3ebf9d339f23ba00d62e9b85bd041234316ddc43	
+S	RUN		mode	READ_ONLY	
+S	GIT	checkout	HEAD	94c2ba7cc83e93f8e6d845e68ac5ad92f2f5e791	UNEXPECTED_DRIFT
+S	GIT	checkout	vps_origin_main	b0f2b1f4f2eb8be853877a0f42d4d9bf659a4942	stale remote reference; no fetch performed
+S	GIT	checkout	behind_main	294	calculated locally
+S	GIT	checkout	ahead_main	0	calculated locally
+S	GIT	worktree	modified	128	
+S	GIT	worktree	untracked	44	
+S	GIT	worktree	modified_ignoring_crlf	10	UNEXPECTED_DRIFT
+S	HOST	0069_crm_rental_sign_cpf_masked.sql	sha256	54df9a2cae8f3e2bf377eb74da2d7c2cf9cfa75db5d04745a7405f1b416f41dc	MATCH applied CRLF; Git blob LF
+S	CONTAINER	0069_crm_rental_sign_cpf_masked.sql	sha256	54df9a2cae8f3e2bf377eb74da2d7c2cf9cfa75db5d04745a7405f1b416f41dc	MATCH applied CRLF; Git blob LF
+S	HOST	0070_tenancy_membership.sql	sha256	282740ab7289efdd7086961e9195d36ccd9ac2accbfb4899c8fd9bbe30da6f54	MATCH applied CRLF; Git blob LF
+S	CONTAINER	0070_tenancy_membership.sql	sha256	282740ab7289efdd7086961e9195d36ccd9ac2accbfb4899c8fd9bbe30da6f54	MATCH applied CRLF; Git blob LF
+S	HOST	0071_customer_tenant_relationships.sql	sha256	cfcd9bdb8eeafd718c1edd2611a5ce1fba77304064bdab206f7ff22b04ef50eb	MATCH applied CRLF; Git blob LF
+S	CONTAINER	0071_customer_tenant_relationships.sql	sha256	cfcd9bdb8eeafd718c1edd2611a5ce1fba77304064bdab206f7ff22b04ef50eb	MATCH applied CRLF; Git blob LF
+S	HOST	0072_rls_phase2_prep.sql	sha256	69cb42c86d3ddaaf42b81a7d8448b9e574fe52d80696aa2f555a8c4d7458435a	MATCH applied CRLF; Git blob LF
+S	CONTAINER	0072_rls_phase2_prep.sql	sha256	69cb42c86d3ddaaf42b81a7d8448b9e574fe52d80696aa2f555a8c4d7458435a	MATCH applied CRLF; Git blob LF
+S	HOST	_journal.json	sha256	78b741517bcb500e064f2405612e1d7da06853d67bbde9aea0fb3fd1d745a8be	MATCH
+S	CONTAINER	_journal.json	sha256	78b741517bcb500e064f2405612e1d7da06853d67bbde9aea0fb3fd1d745a8be	MATCH
+S	HOST	migrate.mjs	sha256	a3803e24e68a50f4033464021eaf896ec8e6d7878188029ff5a9cdab7937b078	MATCH
+S	CONTAINER	migrate.mjs	sha256	a3803e24e68a50f4033464021eaf896ec8e6d7878188029ff5a9cdab7937b078	MATCH
+S	HOST	docker-compose.staging.yml	sha256	bedbf737ec4425dfeb574c4405a72291242e2e1ffaf3c8ad36d233cf44067480	EXPECTED_DRIFT; equals old checkout
+S	CONTAINER	rsv360-staging-backend	image_id	sha256:997ecd7a8a67d9a2c6f3029766fa26675de796dc81a904332a37bbbe20751ac1	application source commit INCONCLUSIVE
+S	BACKUP	pg5-ops-S-full	sha256	c36919e1ef76f37d6c8ea10a6e0076601c3e4d0db5ad648546b3f45254848769	MATCH
+S	BACKUP	pg5-ops-S-schema-only	sha256	f56cb0e73568536e529819e922ad1b82abe6758bd3fe20a3c13b286e0fcaee2f	MATCH
+S	RESIDUAL	/tmp/pg5-drill-backend	exists	true	left unchanged
+S	RUN		tsv_sha256	27fda4e8d47976d6dcf9daa5951ef7ccbbc9413cc3e85ce79522162cd680c729	
