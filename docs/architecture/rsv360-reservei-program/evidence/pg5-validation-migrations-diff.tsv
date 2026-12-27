@@ -1,5 +1,5 @@
 environment	section	object	key	value	note
-DIFF	RUN		collected_at	2026-12-26T22:23:33.164Z	UTC
+DIFF	RUN		collected_at	2026-12-27T01:42:36.696Z	UTC
 DIFF	RUN		ref_commit	1c7e61f5b3c5afc3edca6f18d840eea1f4cfd745	
 DIFF	RUN		artifact	pg5-validation-migrations-diff.tsv	
 DIFF	MIGRATION_ID	1	presence	L_ONLY	
@@ -228,13 +228,25 @@ DIFF	MIGRATION_ID	69	hash_match	false
 DIFF	MIGRATION_ID	69	created_at_match	false	
 DIFF	MIGRATION_ID	69	hash_L	870e84c2a4eda270…	truncated
 DIFF	MIGRATION_ID	69	hash_S	5567f7bc8b5ca398…	truncated
-DIFF	MIGRATION_ID	70	presence	S_ONLY	
+DIFF	MIGRATION_ID	70	presence	BOTH	
+DIFF	MIGRATION_ID	70	hash_match	false	
+DIFF	MIGRATION_ID	70	created_at_match	false	
+DIFF	MIGRATION_ID	70	hash_L	54df9a2cae8f3e2b…	truncated
 DIFF	MIGRATION_ID	70	hash_S	11923390adb8f78d…	truncated
-DIFF	MIGRATION_ID	71	presence	S_ONLY	
+DIFF	MIGRATION_ID	71	presence	BOTH	
+DIFF	MIGRATION_ID	71	hash_match	false	
+DIFF	MIGRATION_ID	71	created_at_match	false	
+DIFF	MIGRATION_ID	71	hash_L	282740ab7289efdd…	truncated
 DIFF	MIGRATION_ID	71	hash_S	6d29af3e52d293ae…	truncated
-DIFF	MIGRATION_ID	72	presence	S_ONLY	
+DIFF	MIGRATION_ID	72	presence	BOTH	
+DIFF	MIGRATION_ID	72	hash_match	false	
+DIFF	MIGRATION_ID	72	created_at_match	false	
+DIFF	MIGRATION_ID	72	hash_L	cfcd9bdb8eeafd71…	truncated
 DIFF	MIGRATION_ID	72	hash_S	96e02b374f01ef35…	truncated
-DIFF	MIGRATION_ID	73	presence	S_ONLY	
+DIFF	MIGRATION_ID	73	presence	BOTH	
+DIFF	MIGRATION_ID	73	hash_match	false	
+DIFF	MIGRATION_ID	73	created_at_match	false	
+DIFF	MIGRATION_ID	73	hash_L	69cb42c86d3ddaaf…	truncated
 DIFF	MIGRATION_ID	73	hash_S	c0ba9cceff74d58f…	truncated
 DIFF	MIGRATION_ID	74	presence	S_ONLY	
 DIFF	MIGRATION_ID	74	hash_S	e1b8ac70b608aed8…	truncated
@@ -304,11 +316,17 @@ DIFF	MIGRATION_ID	106	presence	S_ONLY
 DIFF	MIGRATION_ID	106	hash_S	870e84c2a4eda270…	truncated
 DIFF	MIGRATION_ID	107	presence	S_ONLY	
 DIFF	MIGRATION_ID	107	hash_S	54df9a2cae8f3e2b…	truncated
-DIFF	SUMMARY	L	migration_count	67	
-DIFF	SUMMARY	S	migration_count	69	
-DIFF	SUMMARY	L∩S	id_count_both	30	
+DIFF	MIGRATION_ID	108	presence	S_ONLY	
+DIFF	MIGRATION_ID	108	hash_S	282740ab7289efdd…	truncated
+DIFF	MIGRATION_ID	109	presence	S_ONLY	
+DIFF	MIGRATION_ID	109	hash_S	cfcd9bdb8eeafd71…	truncated
+DIFF	MIGRATION_ID	110	presence	S_ONLY	
+DIFF	MIGRATION_ID	110	hash_S	69cb42c86d3ddaaf…	truncated
+DIFF	SUMMARY	L	migration_count	71	
+DIFF	SUMMARY	S	migration_count	72	
+DIFF	SUMMARY	L∩S	id_count_both	34	
 DIFF	SUMMARY	L_only	id_count	37	
-DIFF	SUMMARY	S_only	id_count	39	
+DIFF	SUMMARY	S_only	id_count	38	
 DIFF	CREATED_AT	1775916617666	presence	BOTH	
 DIFF	CREATED_AT	1775916617666	hash_match	true	
 DIFF	CREATED_AT	1775916617666	id_L	1	
@@ -574,17 +592,32 @@ DIFF	CREATED_AT	1788576000000	presence	BOTH
 DIFF	CREATED_AT	1788576000000	hash_match	true	
 DIFF	CREATED_AT	1788576000000	id_L	69	
 DIFF	CREATED_AT	1788576000000	id_S	106	
-DIFF	CREATED_AT	1788577000000	presence	S_ONLY	
-DIFF	SUMMARY	L	max_created_at	1788576000000	0068_crm_rental_sign_ext
-DIFF	SUMMARY	S	max_created_at	1788577000000	0069_crm_rental_sign_cpf_masked
+DIFF	CREATED_AT	1788577000000	presence	BOTH	
+DIFF	CREATED_AT	1788577000000	hash_match	true	
+DIFF	CREATED_AT	1788577000000	id_L	70	
+DIFF	CREATED_AT	1788577000000	id_S	107	
+DIFF	CREATED_AT	1788578000000	presence	BOTH	
+DIFF	CREATED_AT	1788578000000	hash_match	true	
+DIFF	CREATED_AT	1788578000000	id_L	71	
+DIFF	CREATED_AT	1788578000000	id_S	108	
+DIFF	CREATED_AT	1788579000000	presence	BOTH	
+DIFF	CREATED_AT	1788579000000	hash_match	true	
+DIFF	CREATED_AT	1788579000000	id_L	72	
+DIFF	CREATED_AT	1788579000000	id_S	109	
+DIFF	CREATED_AT	1788580000000	presence	BOTH	
+DIFF	CREATED_AT	1788580000000	hash_match	true	
+DIFF	CREATED_AT	1788580000000	id_L	73	
+DIFF	CREATED_AT	1788580000000	id_S	110	
+DIFF	SUMMARY	L	max_created_at	1788580000000	0072_rls_phase2_prep
+DIFF	SUMMARY	S	max_created_at	1788580000000	0072_rls_phase2_prep
 DIFF	SUMMARY	note	id_not_comparable	true	Compare by created_at; drizzle.__drizzle_migrations.id is per-environment serial
 DIFF	PG5_TAG	0070_tenancy_membership	created_at_ms	1788578000000	
-DIFF	PG5_TAG	0070_tenancy_membership	recorded_L	false	
-DIFF	PG5_TAG	0070_tenancy_membership	recorded_S	false	
+DIFF	PG5_TAG	0070_tenancy_membership	recorded_L	true	
+DIFF	PG5_TAG	0070_tenancy_membership	recorded_S	true	
 DIFF	PG5_TAG	0071_customer_tenant_relationships	created_at_ms	1788579000000	
-DIFF	PG5_TAG	0071_customer_tenant_relationships	recorded_L	false	
-DIFF	PG5_TAG	0071_customer_tenant_relationships	recorded_S	false	
+DIFF	PG5_TAG	0071_customer_tenant_relationships	recorded_L	true	
+DIFF	PG5_TAG	0071_customer_tenant_relationships	recorded_S	true	
 DIFF	PG5_TAG	0072_rls_phase2_prep	created_at_ms	1788580000000	
-DIFF	PG5_TAG	0072_rls_phase2_prep	recorded_L	false	
-DIFF	PG5_TAG	0072_rls_phase2_prep	recorded_S	false	
-DIFF	RUN		tsv_sha256	bd1e2ad5a41bb7ac1dbcc777fcbd66c995a1cc6776eca9d8faafe3b1dc9b521e	
+DIFF	PG5_TAG	0072_rls_phase2_prep	recorded_L	true	
+DIFF	PG5_TAG	0072_rls_phase2_prep	recorded_S	true	
+DIFF	RUN		tsv_sha256	fd3748ed822c79dbc76907e824073c2e30cc5c8ffeeb4ca35b13d1876c0e3b2e	

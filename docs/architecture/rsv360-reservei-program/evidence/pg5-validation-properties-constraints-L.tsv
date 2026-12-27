@@ -1,11 +1,12 @@
 environment	section	object	key	value	note
-L	RUN		collected_at	2026-12-26T22:23:01.387Z	UTC
+L	RUN		collected_at	2026-12-27T01:42:09.198Z	UTC
 L	RUN		ref_commit	1c7e61f5b3c5afc3edca6f18d840eea1f4cfd745	
 L	RUN		artifact	pg5-validation-properties-constraints-L.tsv	
 L	TABLE	properties	state	PRESENT	
 L	MIGRATION_0070_EXPECT	properties	properties_enterprise_id_fkey	FOREIGN KEY (enterprise_id) REFERENCES enterprises(id) ON DELETE RESTRICT	from 0070_tenancy_membership.sql
+L	PROPERTIES_CONSTRAINT	properties_enterprise_id_fkey	f	FOREIGN KEY (enterprise_id) REFERENCES enterprises(id) ON DELETE RESTRICT	
 L	PROPERTIES_CONSTRAINT	properties_pkey	p	PRIMARY KEY (id)	
-L	MIGRATION_0070_CROSS	properties	properties_enterprise_id_fkey	ABSENT	
-L	PROPERTIES_COLUMN	enterprise_id	data_type	integer	
-L	PROPERTIES_COLUMN	id	data_type	integer	
-L	RUN		tsv_sha256	fb1521e5d8be6a49c9378d88efa623347cabd859cd939875952c94fb8f20e27d	
+L	MIGRATION_0070_CROSS	properties	properties_enterprise_id_fkey	PRESENT_EXACT_0070	FOREIGN KEY (enterprise_id) REFERENCES enterprises(id) ON DELETE RESTRICT
+L	PROPERTIES_COLUMN	enterprise_id	data_type	integer	NO
+L	PROPERTIES_COLUMN	id	data_type	integer	NO
+L	RUN		tsv_sha256	d1f78988efa7c495ab3b137562e49ed2f20b05e9103929f6d1c35aa4ee54b4a4	

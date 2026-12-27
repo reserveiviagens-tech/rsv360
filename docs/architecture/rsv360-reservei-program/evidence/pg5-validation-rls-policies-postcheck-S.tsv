@@ -1,0 +1,30 @@
+environment	section	object	key	value	note
+S	RUN		collected_at	2026-12-27T02:11:47.285Z	UTC
+S	RUN		ref_commit	b0f2b1f4f2eb8be853877a0f42d4d9bf659a4942	
+S	RUN		artifact	pg5-validation-rls-policies-postcheck-S.tsv	
+S	RUN		mode	READ_ONLY	
+S	GATE		transaction_read_only	on	ok
+S	GATE		pg_version_probe	collected_via_psql_read_only	
+S	RLS_STATE	customer_tenant_relationships	relrowsecurity	true	
+S	RLS_STATE	customer_tenant_relationships	relforcerowsecurity	false	
+S	RLS_STATE	enterprise_users	relrowsecurity	true	
+S	RLS_STATE	enterprise_users	relforcerowsecurity	false	
+S	RLS_STATE	property_users	relrowsecurity	true	
+S	RLS_STATE	property_users	relforcerowsecurity	false	
+S	RLS_POLICY	customer_tenant_relationships	rls_phase2a_customer_tenant_relationships_app:permissive	PERMISSIVE	
+S	RLS_POLICY	customer_tenant_relationships	rls_phase2a_customer_tenant_relationships_app:roles	public	
+S	RLS_POLICY	customer_tenant_relationships	rls_phase2a_customer_tenant_relationships_app:cmd	ALL	
+S	RLS_POLICY	customer_tenant_relationships	rls_phase2a_customer_tenant_relationships_app:qual	true	
+S	RLS_POLICY	customer_tenant_relationships	rls_phase2a_customer_tenant_relationships_app:with_check	true	
+S	RLS_POLICY	enterprise_users	rls_phase2a_enterprise_users_app:permissive	PERMISSIVE	
+S	RLS_POLICY	enterprise_users	rls_phase2a_enterprise_users_app:roles	public	
+S	RLS_POLICY	enterprise_users	rls_phase2a_enterprise_users_app:cmd	ALL	
+S	RLS_POLICY	enterprise_users	rls_phase2a_enterprise_users_app:qual	true	
+S	RLS_POLICY	enterprise_users	rls_phase2a_enterprise_users_app:with_check	true	
+S	RLS_POLICY	property_users	rls_phase2a_property_users_app:permissive	PERMISSIVE	
+S	RLS_POLICY	property_users	rls_phase2a_property_users_app:roles	public	
+S	RLS_POLICY	property_users	rls_phase2a_property_users_app:cmd	ALL	
+S	RLS_POLICY	property_users	rls_phase2a_property_users_app:qual	true	
+S	RLS_POLICY	property_users	rls_phase2a_property_users_app:with_check	true	
+S	COMPARE_0072	runtime_vs_migration	result	MATCH	qual and with_check true; names match 0072_rls_phase2_prep.sql
+S	RUN		tsv_sha256	044fc25025f8e605149cfc918531aa493e3198a632dc8b17fb3cd17523e7a33a	
