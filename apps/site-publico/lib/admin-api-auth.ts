@@ -1,5 +1,6 @@
 ﻿import { NextRequest } from 'next/server';
-import { verifyAdminToken, type AdminTokenPayload } from '@/lib/admin-token';
+import type { AdminTokenPayload } from '@/lib/admin-token';
+import { verifyCurrentAdminSession } from '@/lib/admin-session';
 
 function extractBearerToken(request: NextRequest): string | null {
   const authHeader = request.headers.get('authorization');
@@ -16,7 +17,7 @@ export async function verifyAdminApiRequest(
 ): Promise<AdminTokenPayload | null> {
   const token = extractBearerToken(request);
   if (!token) return null;
-  const payload = await verifyAdminToken(token);
+  const payload = await verifyCurrentAdminSession(token);
   const role = payload?.role;
   if (!payload?.sub || !role || !STAFF_ROLES.has(role)) return null;
   return {
