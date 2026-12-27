@@ -7,5 +7,6 @@ S	COMPARE	DRIZZLE_TAG_0071	class	MATCH_DRILL
 S	COMPARE	DRIZZLE_TAG_0072	class	MATCH_DRILL	
 S	COMPARE	membership_tables	class	MATCH_DRILL	
 S	COMPARE	properties_enterprise_id_fkey	class	MATCH_DRILL	
-S	COMPARE	RLS_2a	class	MATCH_DRILL	L explicit; S structural
-S	RUN		tsv_sha256	e8ac71f89b8ccce4bb36a66fbef87f229d4699166446434ae7a5016218359a45	
+S	COMPARE	RLS_2a	class	MATCH_DRILL	postcheck-S TSV SELECT
+
+S	RUN		tsv_sha256	fcdcffcf8ff77fde5c13329dce3d2f457e64b58fc67030a5bdb12e95a6c18d90	
