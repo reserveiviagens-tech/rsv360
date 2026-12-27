@@ -72,3 +72,17 @@ Cada fatia: PR pequena, CI verde, gate slice, **sem** misturar equalização com
 **PG-5:** autorizado para **roadmap e fatias sequenciais**; primeira PR aguarda gate E3 + `autorizar fatia PG-5-<nome>`.
 
 **Referências:** `rsv360-pg3-formalizado-documental-2026-12-26.md`, `rsv360-plano-equalizacao-tracking-2026-12-26.md`
+
+---
+
+## 7. Atualização 2026-12-27
+
+O conteúdo acima registra o estado de 26/12/2026 e foi preservado como histórico.
+
+- As fatias PG-5 de tracking, DDL, membership SQL-first, AuthorizedContext, relacionamento de clientes, testes IDOR e RLS 2a foram integradas nos PRs #671–#675.
+- As migrations 0070–0072 foram aplicadas em L e S (#678).
+- Restore e restore + migrate foram testados em bancos efêmeros (#679 e #680).
+- Gate 4 aguarda decisão formal do Owner. A reconciliação do VPS é uma trilha separada.
+- Fase 5 e RLS 2b operacional continuam bloqueados.
+
+Estado atual e próximas etapas: [MASTER-MEGA-PLAN-CONCLUSION-PG5.md](../MASTER-MEGA-PLAN-CONCLUSION-PG5.md).
