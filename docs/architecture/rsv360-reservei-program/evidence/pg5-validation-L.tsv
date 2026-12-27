@@ -1,0 +1,42 @@
+environment	section	object	key	value	note
+L	RUN		collected_at	2026-12-26T22:07:37.527Z	UTC
+L	RUN		ref_commit	1c7e61f5b3c5afc3edca6f18d840eea1f4cfd745	
+L	META		pg_version	16.14 (Debian 16.14-1.pgdg12+1)	
+L	META		transaction_read_only	on	
+L	TABLE	customers	state	PRESENT	
+L	TABLE	customer_tenant_relationships	state	ABSENT	
+L	TABLE	enterprises	state	PRESENT	
+L	TABLE	enterprise_users	state	PRESENT	
+L	TABLE	properties	state	PRESENT	
+L	TABLE	property_users	state	ABSENT	
+L	TABLE	users	state	PRESENT	
+L	TRACKING	__drizzle_migrations	state	PRESENT	
+L	TRACKING_COLUMN	__drizzle_migrations	id	integer	
+L	TRACKING_COLUMN	__drizzle_migrations	hash	text	
+L	TRACKING_COLUMN	__drizzle_migrations	created_at	bigint	
+L	DRIZZLE_TAG	0070_tenancy_membership	state	NOT_RECORDED	
+L	DRIZZLE_TAG	0071_customer_tenant_relationships	state	NOT_RECORDED	
+L	DRIZZLE_TAG	0072_rls_phase2_prep	state	NOT_RECORDED	
+L	DRIZZLE_COUNT	__drizzle_migrations	count	67	
+L	ROW_COUNT	customer_tenant_relationships	count	SKIPPED_TABLE_ABSENT	
+L	ROW_COUNT	property_users	count	SKIPPED_TABLE_ABSENT	
+L	ROW_COUNT	enterprise_users	count	0	
+L	ROW_COUNT	enterprises	count	21	
+L	ROW_COUNT	properties	count	21	
+L	PROPERTY_ENTERPRISE	properties	null_enterprise	0	
+L	PROPERTY_ENTERPRISE	properties	orphan_enterprise	0	
+L	ENTERPRISE_MEMBERSHIP	enterprise_users	total	0	
+L	ENTERPRISE_MEMBERSHIP	enterprise_users	active	0	
+L	ENTERPRISE_MEMBERSHIP	enterprise_users	non_active	0	
+L	ENTERPRISE_MEMBERSHIP	enterprise_users	orphan_user	0	
+L	ENTERPRISE_MEMBERSHIP	enterprise_users	orphan_enterprise	0	
+L	PG3-P04	enterprise_users	orphan_decided_by	true	
+L	PG3-P04	enterprise_users	has_revoked_at	false	
+L	PROPERTY_MEMBERSHIP		state	SKIPPED_TABLE_ABSENT	
+L	CUSTOMER_RELATIONSHIP		state	SKIPPED_TABLE_ABSENT	
+L	FK	enterprise_users	enterprise_users_decided_by_fkey	FOREIGN KEY (decided_by) REFERENCES users(id) ON DELETE SET NULL	
+L	FK	enterprise_users	enterprise_users_enterprise_id_fkey	FOREIGN KEY (enterprise_id) REFERENCES enterprises(id) ON DELETE CASCADE	
+L	FK	enterprise_users	enterprise_users_user_id_fkey	FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE	
+L	UNIQUE	enterprise_users	enterprise_users_pair_unique	UNIQUE (user_id, enterprise_id)	
+L	RLS_TABLE	enterprise_users	relrowsecurity	false	
+L	RUN		tsv_sha256	25358cdf08ebcf9f682f5e9f3795e3820547198ab7c5e24b845bd97509293ada	

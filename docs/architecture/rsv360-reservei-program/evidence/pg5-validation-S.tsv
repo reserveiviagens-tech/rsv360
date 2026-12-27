@@ -1,0 +1,32 @@
+environment	section	object	key	value	note
+S	RUN		collected_at	2026-12-26T22:07:58.269Z	UTC
+S	RUN		ref_commit	1c7e61f5b3c5afc3edca6f18d840eea1f4cfd745	
+S	META		pg_version	16.16 (Debian 16.16-1.pgdg13+1)	
+S	META		transaction_read_only	on	
+S	TABLE	customers	state	PRESENT	
+S	TABLE	customer_tenant_relationships	state	ABSENT	
+S	TABLE	enterprises	state	PRESENT	
+S	TABLE	enterprise_users	state	ABSENT	
+S	TABLE	properties	state	PRESENT	
+S	TABLE	property_users	state	ABSENT	
+S	TABLE	users	state	PRESENT	
+S	TRACKING	__drizzle_migrations	state	PRESENT	
+S	TRACKING_COLUMN	__drizzle_migrations	id	integer	
+S	TRACKING_COLUMN	__drizzle_migrations	hash	text	
+S	TRACKING_COLUMN	__drizzle_migrations	created_at	bigint	
+S	DRIZZLE_TAG	0070_tenancy_membership	state	NOT_RECORDED	
+S	DRIZZLE_TAG	0071_customer_tenant_relationships	state	NOT_RECORDED	
+S	DRIZZLE_TAG	0072_rls_phase2_prep	state	NOT_RECORDED	
+S	DRIZZLE_COUNT	__drizzle_migrations	count	69	
+S	ROW_COUNT	customer_tenant_relationships	count	SKIPPED_TABLE_ABSENT	
+S	ROW_COUNT	property_users	count	SKIPPED_TABLE_ABSENT	
+S	ROW_COUNT	enterprise_users	count	SKIPPED_TABLE_ABSENT	
+S	ROW_COUNT	enterprises	count	0	
+S	ROW_COUNT	properties	count	0	
+S	PROPERTY_ENTERPRISE	properties	null_enterprise	0	
+S	PROPERTY_ENTERPRISE	properties	orphan_enterprise	0	
+S	ENTERPRISE_MEMBERSHIP		state	SKIPPED_TABLE_ABSENT	
+S	PG3-P04	enterprise_users	state	SKIPPED_TABLE_ABSENT	
+S	PROPERTY_MEMBERSHIP		state	SKIPPED_TABLE_ABSENT	
+S	CUSTOMER_RELATIONSHIP		state	SKIPPED_TABLE_ABSENT	
+S	RUN		tsv_sha256	77079d0222b663ca226bca07ce2b9c9a95653d74e185139baf611c352f33193f	
