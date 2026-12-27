@@ -1,0 +1,15 @@
+environment	section	object	key	value	note
+L	RUN		ref_commit	f65519a753a3ff9a4b6c9e32c8c89f5432ee30c4	
+L	RUN		artifact	pg5-validation-drill-restore-migrate-L.tsv	
+L	RUN		collected_at	2026-12-27T03:31:25.911Z	UTC
+L	DRILL	target	container	pg5-drill-l:5554	not operational
+L	RESTORE	dump	exit	0	vector ext first
+L	PG3	ephemeral	rename	enterprise_users_pg3_p04_orphan_drill_20261227	
+L	MIGRATE	pending	count	4	0069-0072
+L	MIGRATE		exit	0	
+L	HASH	0070	match	282740ab7289efdd7086961e9195d36ccd9ac2accbfb4899c8fd9bbe30da6f54	MATCH
+L	HASH	0071	match	cfcd9bdb8eeafd718c1edd2611a5ce1fba77304064bdab206f7ff22b04ef50eb	MATCH
+L	HASH	0072	match	69cb42c86d3ddaaf42b81a7d8448b9e574fe52d80696aa2f555a8c4d7458435a	MATCH
+L	POST	pg5_tables	state	PRESENT	
+L	POST	drizzle_count	value	71	matches archive L
+L	RUN		tsv_sha256	d40658d87a324f31927d2c9978b01dbbd712f8d2f28dc50cb6fe4cc191d003e5	

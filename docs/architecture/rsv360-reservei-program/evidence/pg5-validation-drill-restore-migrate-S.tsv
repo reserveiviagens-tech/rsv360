@@ -1,0 +1,13 @@
+environment	section	object	key	value	note
+S	RUN		ref_commit	f65519a753a3ff9a4b6c9e32c8c89f5432ee30c4	
+S	RUN		artifact	pg5-validation-drill-restore-migrate-S.tsv	
+S	RUN		collected_at	2026-12-27T03:31:25.914Z	UTC
+S	DRILL	target	container	pg5-drill-s/pg5-drill-net	not compose postgres
+S	RESTORE	dump	exit	0	
+S	MIGRATE		exit	0	node:20 ephemeral
+S	HASH	0070	id	108	serial S
+S	HASH	0070	match	282740ab7289efdd7086961e9195d36ccd9ac2accbfb4899c8fd9bbe30da6f54	MATCH
+S	HASH	0071	match	cfcd9bdb8eeafd718c1edd2611a5ce1fba77304064bdab206f7ff22b04ef50eb	MATCH
+S	HASH	0072	match	69cb42c86d3ddaaf42b81a7d8448b9e574fe52d80696aa2f555a8c4d7458435a	MATCH
+S	POST	drizzle_count	value	72	expected archive S
+S	RUN		tsv_sha256	bc476f811d9b21fa00055c107634bb7705fe72d3b950eb57f07a818dfd33f1e2	
