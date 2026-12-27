@@ -15,6 +15,17 @@ Pacote publicado no repositório em **26/12/2026** após ordem Owner (`autorizar
 | `10-IMPLEMENTATION-ROADMAP.md` | Fatias PG-5 sugeridas (não auto-autorizadas) |
 | `evidence/pg1c-003-readonly.sql` | Script reutilizável de inventário |
 
+## Atualização 2026-12-27
+
+O [Master Mega Plan](MASTER-MEGA-PLAN-CONCLUSION-PG5.md) registra o progresso do PG-5 e a sequência das próximas ondas.
+
+Evidências do Gate 4:
+
+- [PG5-MASTER-BASELINE.md](evidence/PG5-MASTER-BASELINE.md)
+- [PG5-GATE4-INDEPENDENT-REVIEW-2026-12-27-v4.md](evidence/PG5-GATE4-INDEPENDENT-REVIEW-2026-12-27-v4.md)
+- [PG5-GATE4-OWNER-DECISION-2026-12-27.md](evidence/PG5-GATE4-OWNER-DECISION-2026-12-27.md)
+- [PG5-VPS-READONLY-INVENTORY-2026-12-27.md](evidence/PG5-VPS-READONLY-INVENTORY-2026-12-27.md)
+
 ## Regras
 
 - Coleta concluída **≠** drift corrigido **≠** código em produção.
