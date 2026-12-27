@@ -3,7 +3,6 @@
  * Never logs password or TOTP values.
  */
 const bcrypt = require('bcryptjs');
-const crypto = require('crypto');
 const {
   queryDatabase,
   isDbRefreshEnabled,
@@ -23,7 +22,7 @@ async function comparePassword(password, passwordHash) {
   if (passwordHash.startsWith('$2')) {
     return bcrypt.compare(password, passwordHash);
   }
-  return crypto.createHash('sha256').update(password).digest('hex') === passwordHash;
+  return false;
 }
 
 async function hashPassword(password) {
