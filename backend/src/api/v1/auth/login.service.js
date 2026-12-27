@@ -17,10 +17,6 @@ async function comparePassword(password, passwordHash) {
   return crypto.createHash('sha256').update(password).digest('hex') === passwordHash;
 }
 
-async function hashPassword(password) {
-  return bcrypt.hash(password, 10);
-}
-
 function getStoredPasswordHash(user) {
   return user.password_hash ?? user.password ?? null;
 }
@@ -33,24 +29,6 @@ function isUserActive(user) {
     return user.is_active === true;
   }
   return true;
-}
-
-async function updateUserPassword(userId, hashedPassword) {
-  try {
-    await db().queryDatabase('UPDATE users SET password_hash = $1 WHERE id = $2', [
-      hashedPassword,
-      userId,
-    ]);
-  } catch (error) {
-    if (String(error.message).includes('password_hash')) {
-      await db().queryDatabase('UPDATE users SET password = $1 WHERE id = $2', [
-        hashedPassword,
-        userId,
-      ]);
-      return;
-    }
-    throw error;
-  }
 }
 
 async function touchLastLogin(userId) {
@@ -88,14 +66,13 @@ async function loginWithDatabase(email, password, meta = {}) {
 
   const storedHash = getStoredPasswordHash(user);
 
-  if (storedHash) {
-    const valid = await module.exports.comparePassword(password, storedHash);
-    if (!valid) {
-      return { error: 'invalid_credentials', status: 401 };
-    }
-  } else {
-    const hashedPassword = await hashPassword(password);
-    await updateUserPassword(user.id, hashedPassword);
+  // Accounts without a password must set one through the verified password recovery flow.
+  if (!storedHash) {
+    return { error: 'invalid_credentials', status: 401 };
+  }
+  const valid = await module.exports.comparePassword(password, storedHash);
+  if (!valid) {
+    return { error: 'invalid_credentials', status: 401 };
   }
 
   const twoFactor = require('./two-factor.service');
