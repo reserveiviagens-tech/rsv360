@@ -1,0 +1,18 @@
+environment	section	object	key	value	note
+S	RUN		collected_at	2026-12-27T03:45:00.000Z	UTC
+S	RUN		ref_commit	f65519a753a3ff9a4b6c9e32c8c89f5432ee30c4	
+S	RUN		artifact	pg5-validation-drill-postcheck-S.tsv	
+S	RUN		mode	EPHEMERAL_POST_MIGRATE_SELECT	
+S	RUN		container	pg5-drill-s-postcheck	not compose postgres
+S	POSTCHECK	pg5	enterprise_users	PRESENT	to_regclass
+S	POSTCHECK	pg5	property_users	PRESENT	to_regclass
+S	POSTCHECK	pg5	customer_tenant_relationships	PRESENT	to_regclass
+S	POSTCHECK	fk	properties_enterprise_id_fkey	PRESENT_EXACT_0070	ON DELETE RESTRICT
+S	POSTCHECK	rls	relrowsecurity	true	all 3 tables
+S	POSTCHECK	rls	relforcerowsecurity	false	all 3 tables
+S	POSTCHECK	rls_phase2a	policy_count	3	named policies
+S	POSTCHECK	rls_phase2a	qual	true	all policies
+S	POSTCHECK	rls_phase2a	with_check	true	all policies
+S	POSTCHECK	drizzle	row_count	72	aligned archive S
+S	POSTCHECK	operational	touched	FALSE	
+S	RUN		tsv_sha256	f7306bc6e537e61b57fd26fa8e0683e5e4c391e000c1c85c93e5c28da11f75cd	

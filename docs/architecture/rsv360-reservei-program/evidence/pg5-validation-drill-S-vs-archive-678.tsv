@@ -1,0 +1,12 @@
+environment	section	object	key	value	note
+S	RUN		ref_commit	f65519a753a3ff9a4b6c9e32c8c89f5432ee30c4	
+S	RUN		artifact	pg5-validation-drill-S-vs-archive-678.tsv	
+S	RUN		collected_at	2026-12-27T03:31:25.915Z	UTC
+S	COMPARE	DRIZZLE_TAG_0070	class	MATCH_DRILL	
+S	COMPARE	DRIZZLE_TAG_0071	class	MATCH_DRILL	
+S	COMPARE	DRIZZLE_TAG_0072	class	MATCH_DRILL	
+S	COMPARE	membership_tables	class	MATCH_DRILL	
+S	COMPARE	properties_enterprise_id_fkey	class	MATCH_DRILL	
+S	COMPARE	RLS_2a	class	MATCH_DRILL	postcheck-S TSV SELECT
+
+S	RUN		tsv_sha256	fcdcffcf8ff77fde5c13329dce3d2f457e64b58fc67030a5bdb12e95a6c18d90	
