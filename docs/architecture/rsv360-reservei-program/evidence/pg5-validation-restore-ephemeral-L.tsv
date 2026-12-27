@@ -1,0 +1,20 @@
+environment	section	object	key	value	note
+L	RUN		collected_at	2026-12-27T02:55:00.000Z	UTC
+L	RUN		ref_commit	33f1a744b2e6ab259c93cb3ea941e76d2f147d74	
+L	RUN		artifact	pg5-validation-restore-ephemeral-L.tsv	
+L	RUN		mode	EPHEMERAL_RESTORE	
+L	PRE	dump_sha256	a6cd2ad418c17790ef0ad008982db1a014cd470680f6f06dee6dac0a74a22464	MATCH expected
+L	EPHEMERAL	container	pg5-restore-ephemeral-l2	pgvector/pgvector:pg16
+L	EPHEMERAL	port	5545	not 5433 operational
+L	EPHEMERAL	database	pg5_restore_ephemeral_l2	
+L	RESTORE	prerequisite	extension	vector	CREATE EXTENSION required
+L	RESTORE	pg_restore	exit_code	0	after vector on l2
+L	RESTORE	pg_restore	exit_code_attempt1	1	15 errors without vector
+L	POSTCHECK	drizzle	row_count	67	Fase 0 backup point
+L	POSTCHECK	public	table_count	135	
+L	POSTCHECK	pg5	enterprise_users	PRESENT	legacy pre-migrate
+L	POSTCHECK	pg5	property_users	ABSENT	expected Fase 0
+L	POSTCHECK	pg5	customer_tenant_relationships	ABSENT	expected Fase 0
+L	POSTCHECK	operational	touched	FALSE	
+L	TEARDOWN	container	removed	TRUE	
+L	RUN		tsv_sha256	064221948f78bf476b8e1a9f89e7b2d2e4f8d5a8ebc9af815d470d79e1837ad4	

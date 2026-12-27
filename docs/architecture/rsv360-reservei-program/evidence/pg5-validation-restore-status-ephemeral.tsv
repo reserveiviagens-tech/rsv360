@@ -1,0 +1,11 @@
+environment	section	object	key	value	note
+BOTH	RUN		collected_at	2026-12-27T02:56:00.000Z	UTC
+BOTH	RUN		ref_commit	33f1a744b2e6ab259c93cb3ea941e76d2f147d74	
+BOTH	RUN		artifact	pg5-validation-restore-status-ephemeral.tsv	
+BOTH	RESTORE	ephemeral_L	status	RESTORE_TEST_PERFORMED	exit 0 with vector ext
+BOTH	RESTORE	ephemeral_S	status	RESTORE_TEST_PERFORMED	exit 0 s3
+BOTH	RESTORE	operational	status	NOT_TOUCHED	
+BOTH	RESTORE	post_ops_pg5_in_dump	status	NOT_EXPECTED	backups Fase 0 pre-migrate
+BOTH	RESTORE	full_recovery_path	note	restore plus migrate required for PG-5 state
+BOTH	RUN		tsv_sha256	
+BOTH	RUN		tsv_sha256	9c668e8f9accc12ff4ed27f8f8a2464de6cf935dbe086e648537c8a61f9bb3f0	
