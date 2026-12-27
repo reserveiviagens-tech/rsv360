@@ -1,8 +1,8 @@
 const bcrypt = require('bcryptjs');
 const { queryDatabase, isDbRefreshEnabled } = require('./refresh-token.service');
 
-const ALLOWED_REGISTER_ROLES = new Set(['user', 'manager']);
-/** Papéis parceiros (`anfitriao`, `corretor`): criados apenas por admin/staff — não no registro público. */
+const ALLOWED_REGISTER_ROLES = new Set(['user']);
+/** Privileged and partner roles are assigned only by admin/staff, never through public registration. */
 
 async function hashPassword(password) {
   return bcrypt.hash(password, 12);
