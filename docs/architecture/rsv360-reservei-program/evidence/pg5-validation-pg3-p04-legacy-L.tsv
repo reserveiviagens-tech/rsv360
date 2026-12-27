@@ -1,0 +1,12 @@
+environment	section	object	key	value	note
+L	RUN		collected_at	2026-12-27T02:11:47.285Z	UTC
+L	RUN		ref_commit	b0f2b1f4f2eb8be853877a0f42d4d9bf659a4942	
+L	RUN		artifact	pg5-validation-pg3-p04-legacy-L.tsv	
+L	RUN		mode	READ_ONLY	
+L	GATE		transaction_read_only	on	
+L	LEGACY	enterprise_users_pg3_p04_orphan_20261226	to_regclass	enterprise_users_pg3_p04_orphan_20261226	
+L	LEGACY	enterprise_users_pg3_p04_orphan_20261226	row_count	0	
+L	LEGACY	enterprise_users_pg3_p04_orphan_20261226	column_count	8	id,user_id,enterprise_id,role,created_at,updated_at,decided_by,status
+L	LEGACY_DEP	catalog	constraint_count	7	checks,pkey,unique,3xFK; no inbound FK from other tables
+S	LEGACY	pg3_p04_rename	status	NOT_APPLICABLE	RENAME only documented on L
+L	RUN		tsv_sha256	e44133924ad2b003521d27f5f48f53615aca8a5ebe90d563b08fa17ffec5fff2	

@@ -1,0 +1,16 @@
+environment	section	object	key	value	note
+BOTH	RUN		collected_at	2026-12-27T02:11:47.286Z	UTC
+BOTH	RUN		ref_commit	b0f2b1f4f2eb8be853877a0f42d4d9bf659a4942	
+BOTH	RUN		artifact	pg5-validation-backups-integrity.tsv	
+BOTH	RUN		mode	READ_ONLY	
+L	BACKUP	pg5-ops-L-full	sha256	a6cd2ad418c17790ef0ad008982db1a014cd470680f6f06dee6dac0a74a22464	recalculated_local
+L	BACKUP	pg5-ops-L-full	size_bytes	2654651	
+L	BACKUP	pg5-ops-L-full	pg_restore_list	OK_LIST_READABLE	TOC~1176; docker pg_restore --list
+L	BACKUP	pg5-ops-L-schema-only	sha256	e1b67331fe3fd3e295c75f61c40ba812d0b82509197dd129b3ad0fdb2b9c3e2a	
+S	BACKUP	pg5-ops-S-full	sha256	c36919e1ef76f37d6c8ea10a6e0076601c3e4d0db5ad648546b3f45254848769	ssh sha256sum
+S	BACKUP	pg5-ops-S-full	size_bytes	2492679	
+S	BACKUP	pg5-ops-S-schema-only	sha256	f56cb0e73568536e529819e922ad1b82abe6758bd3fe20a3c13b286e0fcaee2f	ssh sha256sum
+S	BACKUP	pg5-ops-S-schema-only	size_bytes	276688	
+S	BACKUP	pg5-ops-S-full	pg_restore_list	NOT_VERIFIED_THIS_TASK	no pg_restore on VPS in read-only task
+BOTH	BACKUP	log_cross_check	prior_hash_in_log	NOT_RECORDED_IN_LOG	first independent SHA capture
+BOTH	RUN		tsv_sha256	64741cb6cdc4b3c5028ff945a829e9277a6b10d1d24933607df56d839b740c8e	

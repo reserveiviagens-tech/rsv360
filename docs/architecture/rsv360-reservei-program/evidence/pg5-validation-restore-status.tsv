@@ -1,0 +1,8 @@
+environment	section	object	key	value	note
+BOTH	RUN		collected_at	2026-12-27T02:11:47.287Z	UTC
+BOTH	RUN		ref_commit	b0f2b1f4f2eb8be853877a0f42d4d9bf659a4942	
+BOTH	RUN		artifact	pg5-validation-restore-status.tsv	
+BOTH	RUN		mode	READ_ONLY	
+BOTH	RESTORE		status	RESTORE_TEST_NOT_PERFORMED	
+BOTH	RESTORE		policy	BACKUP_NOT_FULLY_VALIDATED	SHA listed; restore not executed per governance
+BOTH	RUN		tsv_sha256	a6c8613e259979fa6ad8aee2a3fa3c1a20bad6253a3b8ec0f9ca5c6a7928f0cd	
