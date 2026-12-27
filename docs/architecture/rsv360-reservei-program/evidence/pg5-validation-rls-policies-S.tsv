@@ -1,21 +1,30 @@
 environment	section	object	key	value	note
-S	RUN		collected_at	2026-12-26T22:23:15.825Z	UTC
+S	RUN		collected_at	2026-12-27T01:42:20.728Z	UTC
 S	RUN		ref_commit	1c7e61f5b3c5afc3edca6f18d840eea1f4cfd745	
 S	RUN		artifact	pg5-validation-rls-policies-S.tsv	
 S	TABLE	enterprises	state	PRESENT	
 S	TABLE	properties	state	PRESENT	
 S	TABLE	users	state	PRESENT	
 S	TABLE	customers	state	PRESENT	
-S	TABLE	enterprise_users	state	ABSENT	
-S	TABLE	property_users	state	ABSENT	
-S	TABLE	customer_tenant_relationships	state	ABSENT	
+S	TABLE	enterprise_users	state	PRESENT	
+S	TABLE	property_users	state	PRESENT	
+S	TABLE	customer_tenant_relationships	state	PRESENT	
+S	RLS_TABLE	customer_tenant_relationships	relrowsecurity	true	
 S	RLS_TABLE	customers	relrowsecurity	false	
+S	RLS_TABLE	enterprise_users	relrowsecurity	true	
 S	RLS_TABLE	enterprises	relrowsecurity	false	
 S	RLS_TABLE	properties	relrowsecurity	false	
+S	RLS_TABLE	property_users	relrowsecurity	true	
 S	RLS_TABLE	users	relrowsecurity	false	
+S	RLS_TABLE	customer_tenant_relationships	forcerowsecurity	false	
 S	RLS_TABLE	customers	forcerowsecurity	false	
+S	RLS_TABLE	enterprise_users	forcerowsecurity	false	
 S	RLS_TABLE	enterprises	forcerowsecurity	false	
 S	RLS_TABLE	properties	forcerowsecurity	false	
+S	RLS_TABLE	property_users	forcerowsecurity	false	
 S	RLS_TABLE	users	forcerowsecurity	false	
-S	RLS_SCAN		policy_count	0	tables=enterprises,properties,users,customers
-S	RUN		tsv_sha256	e830cbaa017454abc7758a439055e742d17a108e20e98d110babe8d648f0a0cf	
+S	RLS_POLICY	customer_tenant_relationships	rls_phase2a_customer_tenant_relationships_app	PERMISSIVE	
+S	RLS_POLICY	enterprise_users	rls_phase2a_enterprise_users_app	PERMISSIVE	
+S	RLS_POLICY	property_users	rls_phase2a_property_users_app	PERMISSIVE	
+S	RLS_SCAN		policy_count	3	tables=enterprises,properties,users,customers,enterprise_users,property_users,customer_tenant_relationships
+S	RUN		tsv_sha256	d0430bcbeaac625c41f933180c1f5c0c478a065aa27c32727cf5a53674915ae3	

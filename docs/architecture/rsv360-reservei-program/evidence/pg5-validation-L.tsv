@@ -1,25 +1,25 @@
 environment	section	object	key	value	note
-L	RUN		collected_at	2026-12-26T22:07:37.527Z	UTC
+L	RUN		collected_at	2026-12-27T01:41:08.059Z	UTC
 L	RUN		ref_commit	1c7e61f5b3c5afc3edca6f18d840eea1f4cfd745	
 L	META		pg_version	16.14 (Debian 16.14-1.pgdg12+1)	
 L	META		transaction_read_only	on	
 L	TABLE	customers	state	PRESENT	
-L	TABLE	customer_tenant_relationships	state	ABSENT	
+L	TABLE	customer_tenant_relationships	state	PRESENT	
 L	TABLE	enterprises	state	PRESENT	
 L	TABLE	enterprise_users	state	PRESENT	
 L	TABLE	properties	state	PRESENT	
-L	TABLE	property_users	state	ABSENT	
+L	TABLE	property_users	state	PRESENT	
 L	TABLE	users	state	PRESENT	
 L	TRACKING	__drizzle_migrations	state	PRESENT	
 L	TRACKING_COLUMN	__drizzle_migrations	id	integer	
 L	TRACKING_COLUMN	__drizzle_migrations	hash	text	
 L	TRACKING_COLUMN	__drizzle_migrations	created_at	bigint	
-L	DRIZZLE_TAG	0070_tenancy_membership	state	NOT_RECORDED	
-L	DRIZZLE_TAG	0071_customer_tenant_relationships	state	NOT_RECORDED	
-L	DRIZZLE_TAG	0072_rls_phase2_prep	state	NOT_RECORDED	
-L	DRIZZLE_COUNT	__drizzle_migrations	count	67	
-L	ROW_COUNT	customer_tenant_relationships	count	SKIPPED_TABLE_ABSENT	
-L	ROW_COUNT	property_users	count	SKIPPED_TABLE_ABSENT	
+L	DRIZZLE_TAG	0070_tenancy_membership	state	RECORDED	
+L	DRIZZLE_TAG	0071_customer_tenant_relationships	state	RECORDED	
+L	DRIZZLE_TAG	0072_rls_phase2_prep	state	RECORDED	
+L	DRIZZLE_COUNT	__drizzle_migrations	count	71	
+L	ROW_COUNT	customer_tenant_relationships	count	0	
+L	ROW_COUNT	property_users	count	0	
 L	ROW_COUNT	enterprise_users	count	0	
 L	ROW_COUNT	enterprises	count	21	
 L	ROW_COUNT	properties	count	21	
@@ -30,13 +30,28 @@ L	ENTERPRISE_MEMBERSHIP	enterprise_users	active	0
 L	ENTERPRISE_MEMBERSHIP	enterprise_users	non_active	0	
 L	ENTERPRISE_MEMBERSHIP	enterprise_users	orphan_user	0	
 L	ENTERPRISE_MEMBERSHIP	enterprise_users	orphan_enterprise	0	
-L	PG3-P04	enterprise_users	orphan_decided_by	true	
-L	PG3-P04	enterprise_users	has_revoked_at	false	
-L	PROPERTY_MEMBERSHIP		state	SKIPPED_TABLE_ABSENT	
-L	CUSTOMER_RELATIONSHIP		state	SKIPPED_TABLE_ABSENT	
-L	FK	enterprise_users	enterprise_users_decided_by_fkey	FOREIGN KEY (decided_by) REFERENCES users(id) ON DELETE SET NULL	
-L	FK	enterprise_users	enterprise_users_enterprise_id_fkey	FOREIGN KEY (enterprise_id) REFERENCES enterprises(id) ON DELETE CASCADE	
-L	FK	enterprise_users	enterprise_users_user_id_fkey	FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE	
-L	UNIQUE	enterprise_users	enterprise_users_pair_unique	UNIQUE (user_id, enterprise_id)	
-L	RLS_TABLE	enterprise_users	relrowsecurity	false	
-L	RUN		tsv_sha256	25358cdf08ebcf9f682f5e9f3795e3820547198ab7c5e24b845bd97509293ada	
+L	PG3-P04	enterprise_users	orphan_decided_by	false	
+L	PG3-P04	enterprise_users	has_revoked_at	true	
+L	PROPERTY_MEMBERSHIP	property_users	total	0	
+L	PROPERTY_MEMBERSHIP	property_users	active	0	
+L	PROPERTY_MEMBERSHIP	property_users	non_active	0	
+L	CUSTOMER_RELATIONSHIP	customer_tenant_relationships	total	0	
+L	FK	customer_tenant_relationships	customer_tenant_relationships_customer_id_fkey	FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE CASCADE	
+L	FK	customer_tenant_relationships	customer_tenant_relationships_enterprise_id_fkey	FOREIGN KEY (enterprise_id) REFERENCES enterprises(id) ON DELETE RESTRICT	
+L	FK	customer_tenant_relationships	customer_tenant_relationships_property_id_fkey	FOREIGN KEY (property_id) REFERENCES properties(id) ON DELETE CASCADE	
+L	FK	enterprise_users	enterprise_users_invited_by_fkey	FOREIGN KEY (invited_by) REFERENCES users(id) ON DELETE SET NULL	
+L	FK	enterprise_users	enterprise_users_revoked_by_fkey	FOREIGN KEY (revoked_by) REFERENCES users(id) ON DELETE SET NULL	
+L	FK	properties	properties_enterprise_id_fkey	FOREIGN KEY (enterprise_id) REFERENCES enterprises(id) ON DELETE RESTRICT	
+L	FK	property_users	property_users_invited_by_fkey	FOREIGN KEY (invited_by) REFERENCES users(id) ON DELETE SET NULL	
+L	FK	property_users	property_users_property_id_fkey	FOREIGN KEY (property_id) REFERENCES properties(id) ON DELETE CASCADE	
+L	FK	property_users	property_users_user_id_fkey	FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE	
+L	UNIQUE	customer_tenant_relationships	customer_tenant_relationships_customer_property_unique	UNIQUE (customer_id, property_id)	
+L	UNIQUE	enterprise_users	enterprise_users_user_enterprise_unique	UNIQUE (user_id, enterprise_id)	
+L	UNIQUE	property_users	property_users_property_user_unique	UNIQUE (property_id, user_id)	
+L	RLS_TABLE	customer_tenant_relationships	relrowsecurity	true	
+L	RLS_TABLE	enterprise_users	relrowsecurity	true	
+L	RLS_TABLE	property_users	relrowsecurity	true	
+L	RLS_POLICY	customer_tenant_relationships	rls_phase2a_customer_tenant_relationships_app	PERMISSIVE	
+L	RLS_POLICY	enterprise_users	rls_phase2a_enterprise_users_app	PERMISSIVE	
+L	RLS_POLICY	property_users	rls_phase2a_property_users_app	PERMISSIVE	
+L	RUN		tsv_sha256	9e933542ecc9263862e3c5842c224fdd233a869d555f2c1bb5c019f28f32c1db	
