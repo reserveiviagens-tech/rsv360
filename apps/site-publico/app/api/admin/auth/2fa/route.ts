@@ -27,7 +27,10 @@ async function mintAdminCookie(
   response: NextResponse,
   user: { id?: string | number; email?: string; role?: string },
 ) {
-  const role = user.role === 'manager' ? 'manager' : 'admin'
+  if (user.role !== 'admin' && user.role !== 'manager') {
+    throw new Error('Administrative role required')
+  }
+  const role = user.role
   const token = await signAdminToken({
     sub: String(user.id ?? 'admin'),
     role,
@@ -78,6 +81,10 @@ export async function POST(request: NextRequest) {
         { success: false, error: 'Resposta de autenticação incompleta.' },
         { status: 502 },
       )
+    }
+
+    if (data.user.role !== 'admin' && data.user.role !== 'manager') {
+      return NextResponse.json({ success: false, error: 'Acesso negado.' }, { status: 403 })
     }
 
     const response = NextResponse.json({ success: true })
