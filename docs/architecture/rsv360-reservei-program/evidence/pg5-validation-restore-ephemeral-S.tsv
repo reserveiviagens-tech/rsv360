@@ -1,0 +1,16 @@
+environment	section	object	key	value	note
+S	RUN		collected_at	2026-12-27T02:55:00.000Z	UTC
+S	RUN		ref_commit	33f1a744b2e6ab259c93cb3ea941e76d2f147d74	
+S	RUN		artifact	pg5-validation-restore-ephemeral-S.tsv	
+S	RUN		mode	EPHEMERAL_RESTORE	
+S	PRE	dump_sha256	c36919e1ef76f37d6c8ea10a6e0076601c3e4d0db5ad648546b3f45254848769	ref integrity.tsv
+S	EPHEMERAL	container	pg5-restore-ephemeral-s3	not compose postgres
+S	EPHEMERAL	image	pgvector/pgvector:pg16	
+S	RESTORE	prerequisite	extension	vector	
+S	RESTORE	pg_restore	exit_code	0	s3 single pass log
+S	POSTCHECK	drizzle	row_count	69	Fase 0 backup
+S	POSTCHECK	public	table_count	130	
+S	POSTCHECK	pg5	tables	ABSENT	expected pre-ops S
+S	POSTCHECK	operational	touched	FALSE	
+S	TEARDOWN	container	removed	TRUE	
+S	RUN		tsv_sha256	a26a2264fc23c0a33e6c2e2870520df02f0af8c0e10f20c7033d163f5f51a738	

@@ -1,0 +1,13 @@
+environment	section	object	key	value	note
+S	RUN		collected_at	2026-12-27T02:55:00.000Z	UTC
+S	RUN		ref_commit	33f1a744b2e6ab259c93cb3ea941e76d2f147d74	main post #678
+S	RUN		artifact	pg5-validation-backups-pgrestore-list-S.tsv	
+S	RUN		mode	READ_ONLY_LIST_ONLY	
+S	LIST	pg5-ops-S-full	path	/opt/rsv360-staging/backups/pg5-ops/pg5-ops-S-full-2026-12-27T013557Z.dump	
+S	LIST	pg5-ops-S-full	method	docker run --rm postgres:16 pg_restore --list	
+S	LIST	pg5-ops-S-full	dbname	dbname: rsv360_staging_db	
+S	LIST	pg5-ops-S-full	toc_entries	1109	archive header
+S	LIST	pg5-ops-S-full	list_line_count	1165	wc -l
+S	LIST	pg5-ops-S-full	result	OK_LIST_READABLE	
+S	LIST	pg5-ops-S-full	sha256_ref	c36919e1ef76f37d6c8ea10a6e0076601c3e4d0db5ad648546b3f45254848769	from backups-integrity.tsv
+S	RUN		tsv_sha256	38a00054269c472dcc54c3e53d2ddfa28f15abb0785fde21471852d4648a6282	
