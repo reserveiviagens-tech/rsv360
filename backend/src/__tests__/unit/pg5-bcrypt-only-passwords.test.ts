@@ -2,11 +2,15 @@ import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 
 const mockQuery = jest.fn();
+const mockChangeTx = jest.fn();
 
 jest.mock('../../api/v1/auth/refresh-token.service', () => ({
   queryDatabase: (...args: unknown[]) => mockQuery(...args),
   isDbRefreshEnabled: () => true,
-  revokeAllUserTokens: jest.fn(),
+}));
+
+jest.mock('../../api/v1/auth/password-transaction.service', () => ({
+  changePasswordInTransaction: (...args: unknown[]) => mockChangeTx(...args),
 }));
 
 jest.mock('../../api/v1/auth/two-factor.service', () => ({
@@ -22,6 +26,8 @@ describe('bcrypt-only password verification', () => {
 
   beforeEach(() => {
     mockQuery.mockReset();
+    mockChangeTx.mockReset();
+    mockChangeTx.mockResolvedValue({ ok: true });
   });
 
   function mockUser(storedPassword: string) {
@@ -65,14 +71,15 @@ describe('bcrypt-only password verification', () => {
     const result = await changePassword(password);
 
     expect(result.status).toBe(401);
-    expect(mockQuery.mock.calls.some(([sql]) => String(sql).startsWith('UPDATE'))).toBe(false);
+    expect(mockChangeTx).not.toHaveBeenCalled();
   });
 
-  it('allows changing a correct bcrypt password', async () => {
-    mockUser(await bcrypt.hash(password, 4));
+  it('allows changing a correct bcrypt password via transaction delegate', async () => {
+    const hash = await bcrypt.hash(password, 4);
+    mockUser(hash);
     const result = await changePassword(password);
 
     expect(result.error).toBeUndefined();
-    expect(mockQuery.mock.calls.some(([sql]) => String(sql).startsWith('UPDATE users'))).toBe(true);
+    expect(mockChangeTx).toHaveBeenCalledTimes(1);
   });
 });

@@ -16,8 +16,20 @@ function getPool() {
   if (!process.env.DATABASE_URL) return null;
   if (!pool) {
     pool = new Pool({ connectionString: process.env.DATABASE_URL });
+    pool.on('error', () => {
+      /* idle client errors during test teardown */
+    });
   }
   return pool;
+}
+
+/** Test-only: close singleton pool (MF-C). No-op in production callers outside tests. */
+async function endPoolForTests() {
+  if (pool) {
+    const closing = pool;
+    pool = null;
+    await closing.end();
+  }
 }
 
 function hashToken(token) {
@@ -293,7 +305,51 @@ function isDbRefreshEnabled() {
   return Boolean(process.env.DATABASE_URL);
 }
 
+/** Serialize MFA state changes for one user across backend processes. */
+async function withUserMfaTransaction(userId, operation) {
+  const db = getPool();
+  if (!db) throw new Error('Database unavailable');
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock(706, $1::integer)', [userId]);
+    const query = async (sql, params = []) => (await client.query(sql, params)).rows;
+    const result = await operation(query);
+    await client.query('COMMIT');
+    return result;
+  } catch (error) {
+    try {
+      await client.query('ROLLBACK');
+    } catch {
+      // Preserve the original error.
+    }
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+async function revokeUserMfaEnrollmentTokens(userId) {
+  return withUserMfaTransaction(userId, async (query) => {
+    const tables = await query("SELECT to_regclass('login_2fa_challenges') AS challenges");
+    // Environments without MFA tables cannot register enrollment tokens.
+    if (!tables[0]?.challenges) return;
+    await query(
+      `UPDATE login_2fa_challenges
+          SET consumed_at = CURRENT_TIMESTAMP
+        WHERE user_id = $1
+          AND temp_token_hash LIKE 'mfa-enrollment:%'
+          AND consumed_at IS NULL`,
+      [userId]
+    );
+  });
+}
+
 module.exports = {
+  getPool,
+  endPoolForTests,
+  withUserMfaTransaction,
+  revokeUserMfaEnrollmentTokens,
   isDbRefreshEnabled,
   verifyAndRotateRefreshToken,
   createRefreshToken,

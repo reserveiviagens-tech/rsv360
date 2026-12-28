@@ -56,11 +56,18 @@ const mockQuery = jest.fn(async (sql: string, params: unknown[] = []) => {
   return [];
 });
 
+const mockResetTx = jest.fn();
+
+jest.mock('../../api/v1/auth/password-transaction.service', () => ({
+  resetPasswordInTransaction: (...args: unknown[]) => mockResetTx(...args),
+}));
+
 jest.mock('../../api/v1/auth/refresh-token.service', () => ({
   queryDatabase: (sql: string, params?: unknown[]) => mockQuery(sql, params),
   isDbRefreshEnabled: () => true,
   createRefreshToken: async () => ({ refreshToken: 'synthetic-refresh' }),
   revokeAllUserTokens: jest.fn(async () => undefined),
+  revokeUserMfaEnrollmentTokens: jest.fn(async () => undefined),
 }));
 
 jest.mock('../../api/v1/auth/password-reset-email.service', () => ({
@@ -88,6 +95,14 @@ describe('login for accounts without a password', () => {
 
   beforeEach(() => {
     process.env.AUTH_MFA_ENFORCE = 'false';
+    mockResetTx.mockReset();
+    mockResetTx.mockImplementation(async (params: { passwordHash: string }) => {
+      mockUser.password_hash = params.passwordHash;
+      mockUser.password = params.passwordHash;
+      const row = mockTokens.find((t) => !t.used_at);
+      if (row) row.used_at = new Date();
+      return { ok: true };
+    });
     mockUser = {
       id: 42,
       name: 'Test Customer',
@@ -147,6 +162,12 @@ describe('login for accounts without a password', () => {
     const result = await login.loginWithDatabase(mockUser.email, 'first-synthetic-password');
     expect(result.access_token).toEqual(expect.any(String));
 
+    mockResetTx.mockResolvedValueOnce({
+      ok: false,
+      status: 401,
+      error: 'invalid_token',
+      message: 'Token inválido ou expirado',
+    });
     const reused = await reset.resetPasswordWithToken({
       token,
       password: 'another-synthetic-password',

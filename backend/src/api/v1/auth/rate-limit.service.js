@@ -239,8 +239,34 @@ async function enforceSsoExchangeRateLimit(ipAddress) {
   return enforceMemoryRateLimit(`sso-exchange:ip:${ip}`, RATE_LIMIT_CONFIGS['sso-exchange']);
 }
 
+/**
+ * Client IP for rate limits and audit (PR-06 / MF-D).
+ * Uses Express `req.ip` so TRUST_PROXY allowlist in app.js governs forwarded headers.
+ * Does not read X-Forwarded-For directly (prevents client-forged audit IP when trust proxy is off).
+ */
+function normalizeIp(raw) {
+  if (!raw || typeof raw !== 'string') return '';
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  return trimmed.replace(/^::ffff:/, '');
+}
+
+/** Audit-safe client IP: reject non-numeric host shapes (MF-D). */
+function isPlausibleClientIp(value) {
+  if (!value || typeof value !== 'string') return false;
+  if (value === '::1' || value === 'localhost') return true;
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(value)) return true;
+  if (value.includes(':')) return true;
+  return false;
+}
+
 function getClientIp(req) {
-  return (req.header('x-forwarded-for') || '').split(',')[0]?.trim() || req.socket?.remoteAddress || 'unknown';
+  if (!req) return 'unknown';
+  const fromExpress = normalizeIp(req.ip);
+  if (fromExpress && isPlausibleClientIp(fromExpress)) return fromExpress;
+  const remote = normalizeIp(req.socket?.remoteAddress);
+  if (remote && isPlausibleClientIp(remote)) return remote;
+  return 'unknown';
 }
 
 function rateLimitDeniedStatus(check) {

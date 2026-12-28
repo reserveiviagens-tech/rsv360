@@ -600,7 +600,10 @@ router.post('/reset-password', async (req, res) => {
         .json(rateLimitDeniedBody(rateLimitCheck));
     }
 
-    const result = await resetPasswordWithToken(req.body);
+    const result = await resetPasswordWithToken(req.body, {
+      ipAddress,
+      surface: 'auth-v1-reset-password',
+    });
 
     if (result?.error === 'validation') {
       return res.status(result.status).json({ success: false, error: result.message });

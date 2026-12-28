@@ -14,7 +14,9 @@ describe('change-password.service (F5)', () => {
     jest.doMock('../../api/v1/auth/refresh-token.service', () => ({
       isDbRefreshEnabled: () => true,
       queryDatabase: queryImpl,
-      revokeAllUserTokens: jest.fn().mockResolvedValue(undefined),
+    }));
+    jest.doMock('../../api/v1/auth/password-transaction.service', () => ({
+      changePasswordInTransaction: jest.fn().mockResolvedValue({ ok: true }),
     }));
     jest.doMock('../../api/v1/auth/two-factor.service', () => ({
       verifyEnabledTotp: jest.fn().mockResolvedValue({ ok: true }),

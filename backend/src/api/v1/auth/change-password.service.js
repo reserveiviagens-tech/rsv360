@@ -3,11 +3,8 @@
  * Never logs password or TOTP values.
  */
 const bcrypt = require('bcryptjs');
-const {
-  queryDatabase,
-  isDbRefreshEnabled,
-  revokeAllUserTokens,
-} = require('./refresh-token.service');
+const { queryDatabase, isDbRefreshEnabled } = require('./refresh-token.service');
+const { changePasswordInTransaction } = require('./password-transaction.service');
 
 function normalizeEmail(email) {
   return typeof email === 'string' ? email.trim().toLowerCase() : '';
@@ -27,24 +24,6 @@ async function comparePassword(password, passwordHash) {
 
 async function hashPassword(password) {
   return bcrypt.hash(password, 12);
-}
-
-async function updateUserPassword(userId, passwordHash) {
-  try {
-    await queryDatabase('UPDATE users SET password_hash = $1 WHERE id = $2', [
-      passwordHash,
-      userId,
-    ]);
-  } catch (error) {
-    if (String(error.message).includes('password_hash')) {
-      await queryDatabase('UPDATE users SET password = $1 WHERE id = $2', [
-        passwordHash,
-        userId,
-      ]);
-      return;
-    }
-    throw error;
-  }
 }
 
 function emitPasswordAudit(event, fields = {}) {
@@ -99,6 +78,19 @@ async function changePasswordWithTotp(payload = {}, meta = {}) {
           ? payload.code.trim()
           : '';
 
+  const bound = Object.prototype.hasOwnProperty.call(payload, 'expected_user_id');
+  const expectedUserId = payload.expected_user_id;
+  if (
+    bound &&
+    !(
+      Number.isInteger(expectedUserId) &&
+      expectedUserId >= 1 &&
+      expectedUserId <= 2147483647
+    )
+  ) {
+    return { error: 'invalid_credentials', status: 401, message: 'Credenciais inválidas' };
+  }
+
   if (!email || !currentPassword || !newPassword || !totpCode) {
     return {
       error: 'validation',
@@ -137,6 +129,14 @@ async function changePasswordWithTotp(payload = {}, meta = {}) {
   }
 
   const user = users[0];
+  if (
+    bound &&
+    (users.length !== 1 ||
+      String(user.id) !== String(expectedUserId) ||
+      normalizeEmail(user.email) !== email)
+  ) {
+    return { error: 'invalid_credentials', status: 401, message: 'Credenciais inválidas' };
+  }
   const storedHash = getStoredPasswordHash(user);
   const passwordOk = await comparePassword(currentPassword, storedHash);
   if (!passwordOk) {
@@ -170,8 +170,38 @@ async function changePasswordWithTotp(payload = {}, meta = {}) {
   }
 
   const passwordHash = await hashPassword(newPassword);
-  await updateUserPassword(user.id, passwordHash);
-  await revokeAllUserTokens(user.id, 'Senha alterada');
+  const txResult = await changePasswordInTransaction(
+    {
+      userId: user.id,
+      email: user.email,
+      verifiedHash: storedHash,
+      newHash: passwordHash,
+      expectedBoundEmail: bound ? user.email : undefined,
+    },
+    {
+      ipAddress: meta.ipAddress,
+      surface: meta.surface,
+      role: user.role,
+    },
+  );
+
+  if (!txResult.ok) {
+    if (txResult.status === 401) {
+      emitPasswordAudit('PasswordChangeFailed', {
+        userId: user.id,
+        role: user.role,
+        ip: meta.ipAddress,
+        userAgent: meta.userAgent,
+        surface: meta.surface,
+        detail: 'user_changed',
+      });
+    }
+    return {
+      error: txResult.error || 'db_unavailable',
+      status: txResult.status || 503,
+      message: txResult.message || 'Serviço temporariamente indisponível',
+    };
+  }
 
   emitPasswordAudit('PasswordChanged', {
     userId: user.id,
