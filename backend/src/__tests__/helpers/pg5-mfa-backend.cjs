@@ -24,7 +24,9 @@ app.post('/test/control', async (req, res) => {
     const { action } = req.body;
     let result;
     if (action === 'login') {
-      result = await auth('login.service').loginWithDatabase(req.body.email, 'synthetic-password', {});
+      result = await auth('login.service').loginWithDatabase(req.body.email, 'synthetic-password', {
+        enrollmentCompletion: req.body.enrollment_completion,
+      });
     } else if (action === 'sign') {
       result = { token: auth('jwt-verify').signJwt(req.body.claims, process.env.JWT_SECRET, req.body.expires) };
     } else if (action === 'totp') {

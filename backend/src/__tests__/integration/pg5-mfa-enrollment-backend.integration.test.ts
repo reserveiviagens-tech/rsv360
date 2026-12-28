@@ -175,8 +175,11 @@ describe('backend MFA enrollment restrictions', () => {
     return (await control('sign', { claims, expires })).token as string;
   }
 
-  async function enrollment(email = 'person@example.test'): Promise<string> {
-    const result = await control('login', { email });
+  async function enrollment(
+    email = 'person@example.test',
+    options: { enrollment_completion?: string } = {},
+  ): Promise<string> {
+    const result = await control('login', { email, ...options });
     expect(result.requires_mfa_enrollment).toBe(true);
     return result.enrollment_token as string;
   }
@@ -299,10 +302,10 @@ describe('backend MFA enrollment restrictions', () => {
     expect(responses.filter((response) => response.status === 200)).toHaveLength(1);
   });
 
-  it('omits session tokens when the site server requests enrollment only', async () => {
-    const token = await enrollment();
+  it('omits session tokens when login registered backup-only completion', async () => {
+    const token = await enrollment('person@example.test', { enrollment_completion: 'backup_codes_only' });
     await start(token);
-    const response = await send('POST', '/api/v1/auth/2fa/verify-setup', token, { code: await code() }, { 'X-RSV-Enrollment-Only': 'true' });
+    const response = await post('verify-setup', token, { code: await code() });
     expect(response.status).toBe(200);
     expect(response.body.data.backup_codes).toHaveLength(10);
     expect(response.body.data.access_token).toBeUndefined();

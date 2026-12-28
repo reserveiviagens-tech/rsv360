@@ -93,7 +93,18 @@ async function loginWithDatabase(email, password, meta = {}) {
           3600
         );
         const claims = JSON.parse(Buffer.from(enrollmentToken.split('.')[1], 'base64url').toString('utf8'));
-        const registered = await twoFactor.registerEnrollmentToken(user.id, enrollmentToken, claims.exp, user);
+        const registered = await twoFactor.registerEnrollmentToken(
+          user.id,
+          enrollmentToken,
+          claims.exp,
+          user,
+          {
+            completionMode:
+              meta.enrollmentCompletion === 'backup_codes_only'
+                ? 'backup_codes_only'
+                : 'promote_session',
+          }
+        );
         if (!registered) {
           return { error: 'mfa_required', status: 403, message: 'Faça login novamente.' };
         }

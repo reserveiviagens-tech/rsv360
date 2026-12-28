@@ -155,8 +155,22 @@ function mfaTransaction(userId, operation) {
   return withUserMfaTransaction(userId, operation);
 }
 
-function enrollmentHash(token) {
-  return `${ENROLLMENT_PREFIX}${hashToken(token)}`;
+/** Server-side enrollment completion mode (stored in challenge row, not client headers). */
+function enrollmentStorageKey(token, completionMode = 'promote_session') {
+  const digest = hashToken(token);
+  if (completionMode === 'backup_codes_only') {
+    return `${ENROLLMENT_PREFIX}backup:${digest}`;
+  }
+  return `${ENROLLMENT_PREFIX}promote:${digest}`;
+}
+
+function enrollmentLookupKeys(token) {
+  const digest = hashToken(token);
+  return [
+    `${ENROLLMENT_PREFIX}promote:${digest}`,
+    `${ENROLLMENT_PREFIX}backup:${digest}`,
+    `${ENROLLMENT_PREFIX}${digest}`,
+  ];
 }
 
 async function consumeEnrollmentTokens(query, userId) {
@@ -195,9 +209,9 @@ async function checkEnrollmentAccess(query, userId, meta, lockUser = false) {
     }
     const tokens = await query(
       `SELECT id FROM login_2fa_challenges
-        WHERE user_id = $1 AND temp_token_hash = $2
+        WHERE user_id = $1 AND temp_token_hash = ANY($2::text[])
           AND consumed_at IS NULL AND expires_at > CURRENT_TIMESTAMP`,
-      [userId, enrollmentHash(meta.enrollmentToken)]
+      [userId, enrollmentLookupKeys(meta.enrollmentToken)]
     );
     if (!tokens?.length) {
       return { error: 'invalid_token', status: 401, message: 'Token inválido ou expirado' };
@@ -210,7 +224,9 @@ async function checkEnrollmentAccess(query, userId, meta, lockUser = false) {
   return { user };
 }
 
-async function registerEnrollmentToken(userId, token, expiresAt, authenticatedUser) {
+async function registerEnrollmentToken(userId, token, expiresAt, authenticatedUser, options = {}) {
+  const completionMode =
+    options.completionMode === 'backup_codes_only' ? 'backup_codes_only' : 'promote_session';
   return mfaTransaction(userId, async (query) => {
     if (authenticatedUser) {
       const users = await query('SELECT * FROM users WHERE id = $1 FOR SHARE', [userId]);
@@ -239,10 +255,24 @@ async function registerEnrollmentToken(userId, token, expiresAt, authenticatedUs
     await query(
       `INSERT INTO login_2fa_challenges (temp_token_hash, user_id, expires_at)
        VALUES ($1, $2, $3)`,
-      [enrollmentHash(token), userId, new Date(expiresAt * 1000).toISOString()]
+      [enrollmentStorageKey(token, completionMode), userId, new Date(expiresAt * 1000).toISOString()]
     );
     return true;
   });
+}
+
+async function getEnrollmentVerifyCompletion(userId, enrollmentToken) {
+  const rows = await queryDatabase(
+    `SELECT temp_token_hash FROM login_2fa_challenges
+       WHERE user_id = $1 AND temp_token_hash = ANY($2::text[])
+         AND consumed_at IS NULL AND expires_at > CURRENT_TIMESTAMP
+       LIMIT 1`,
+    [userId, enrollmentLookupKeys(enrollmentToken)]
+  );
+  const hash = rows?.[0]?.temp_token_hash;
+  if (!hash || typeof hash !== 'string') return null;
+  if (hash.includes(':backup:')) return 'backup_codes_only';
+  return 'promote_session';
 }
 
 async function setupTwoFactor(userId, email, meta = {}) {
@@ -649,6 +679,7 @@ module.exports = {
   setupTwoFactor,
   verifyTwoFactorSetup,
   registerEnrollmentToken,
+  getEnrollmentVerifyCompletion,
   checkEnrollmentAccess: (userId, meta) => checkEnrollmentAccess(queryDatabase, userId, meta),
   verifyTwoFactorLogin,
   disableTwoFactor,
