@@ -1,10 +1,7 @@
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
-const {
-  queryDatabase,
-  isDbRefreshEnabled,
-  revokeAllUserTokens,
-} = require('./refresh-token.service');
+const { queryDatabase, isDbRefreshEnabled } = require('./refresh-token.service');
+const { resetPasswordInTransaction } = require('./password-transaction.service');
 const { sendPasswordResetEmail } = require('./password-reset-email.service');
 
 const GENERIC_FORGOT_MESSAGE = 'Se o e-mail existir, enviaremos instruções.';
@@ -212,7 +209,7 @@ function normalizeResetPayload(body = {}) {
   return { token, password, passwordConfirmation };
 }
 
-async function resetPasswordWithToken(payload) {
+async function resetPasswordWithToken(payload, meta = {}) {
   if (!isDbRefreshEnabled()) {
     return null;
   }
@@ -249,14 +246,22 @@ async function resetPasswordWithToken(payload) {
   }
 
   const passwordHash = await hashPassword(password);
-  await updateUserPassword(resetRow.user_id, passwordHash);
-
-  await queryDatabase(
-    `UPDATE password_reset_tokens SET used_at = CURRENT_TIMESTAMP WHERE id = $1`,
-    [resetRow.id]
+  const txResult = await resetPasswordInTransaction(
+    {
+      tokenRowId: resetRow.id,
+      userId: resetRow.user_id,
+      passwordHash,
+    },
+    { ipAddress: meta.ipAddress, surface: meta.surface },
   );
 
-  await revokeAllUserTokens(resetRow.user_id, 'Senha redefinida');
+  if (!txResult.ok) {
+    return {
+      error: txResult.error || 'db_unavailable',
+      status: txResult.status || 503,
+      message: txResult.message || 'Serviço temporariamente indisponível',
+    };
+  }
 
   return { message: 'Senha alterada. Faça login.' };
 }
