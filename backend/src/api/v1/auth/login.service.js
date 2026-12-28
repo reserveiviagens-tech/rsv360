@@ -87,10 +87,16 @@ async function loginWithDatabase(email, password, meta = {}) {
             email: user.email,
             role: user.role,
             purpose: 'mfa_enrollment',
+            jti: require('crypto').randomUUID(),
           },
           getJwtSecret(),
           3600
         );
+        const claims = JSON.parse(Buffer.from(enrollmentToken.split('.')[1], 'base64url').toString('utf8'));
+        const registered = await twoFactor.registerEnrollmentToken(user.id, enrollmentToken, claims.exp, user);
+        if (!registered) {
+          return { error: 'mfa_required', status: 403, message: 'Faça login novamente.' };
+        }
         return {
           requires_mfa_enrollment: true,
           enrollment_token: enrollmentToken,
