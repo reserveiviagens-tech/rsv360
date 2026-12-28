@@ -116,6 +116,17 @@ describe('backend MFA enrollment restrictions', () => {
         consumed_at timestamptz,
         created_at timestamptz DEFAULT now()
       );
+      CREATE TABLE auth_rate_limits (
+        id serial PRIMARY KEY,
+        identifier varchar(255) NOT NULL,
+        identifier_type varchar(50) NOT NULL,
+        action varchar(50) NOT NULL,
+        attempt_count integer DEFAULT 1,
+        last_attempt_at timestamp DEFAULT CURRENT_TIMESTAMP,
+        blocked_until timestamp,
+        created_at timestamp DEFAULT CURRENT_TIMESTAMP,
+        CONSTRAINT unique_rate_limit UNIQUE(identifier, identifier_type, action)
+      );
       CREATE TABLE password_reset_tokens (
         id serial PRIMARY KEY,
         user_id integer NOT NULL,
@@ -158,7 +169,7 @@ describe('backend MFA enrollment restrictions', () => {
 
   beforeEach(async () => {
     await pool.query(
-      'TRUNCATE users, user_2fa, login_2fa_challenges, refresh_tokens, password_reset_tokens, password_audit RESTART IDENTITY',
+      'TRUNCATE users, user_2fa, login_2fa_challenges, auth_rate_limits, refresh_tokens, password_reset_tokens, password_audit RESTART IDENTITY',
     );
     const bcrypt = require('bcryptjs');
     const hash = await bcrypt.hash('synthetic-password', 4);

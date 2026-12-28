@@ -14,75 +14,28 @@ const router = express.Router();
 /** PR-10c-pré-b — CSRF when refresh cookie is present (16b helper). */
 router.use(cookieMutationOriginGuard);
 
-function normalizePayload(payload) {
-  const userId = payload.userId ?? payload.sub ?? payload.id;
-  if (!userId) return null;
-
-  const role = payload.role ?? 'user';
-  const enterpriseId = payload.enterpriseId ?? payload.enterprise_id ?? 'ent_1';
-
-  return {
-    authenticated: true,
-    user: {
-      id: String(userId),
-      email: payload.email ?? '',
-      name: payload.name ?? payload.email ?? 'Usuário',
-      enterpriseId: String(enterpriseId),
-      roles: Array.isArray(payload.roles) ? payload.roles : [role],
-      permissions: Array.isArray(payload.permissions) ? payload.permissions : [],
-    },
-    session: {
-      enterpriseId: String(enterpriseId),
-      userId: String(userId),
-      roles: Array.isArray(payload.roles) ? payload.roles : [role],
-      permissions: Array.isArray(payload.permissions) ? payload.permissions : [],
-    },
-  };
-}
-
 /** GET /api/v1/auth/session — sessão canônica a partir de Bearer JWT */
-router.get('/session', (req, res) => {
-  const { getClientIp } = require('./rate-limit.service');
-  const { enforceMemoryRateLimit } = require('./memory-rate-limit');
-  const sessionRate = enforceMemoryRateLimit(`session:ip:${getClientIp(req)}`, {
-    maxAttempts: process.env.NODE_ENV === 'production' ? 120 : 300,
-    windowMs: 60 * 1000,
-    blockDurationMs: 60 * 1000,
-  });
-  if (!sessionRate.allowed) {
-    return res.status(429).json({
+router.get('/session', async (req, res) => {
+  const {
+    getClientIp,
+    enforceSessionRateLimit,
+    rateLimitDeniedStatus,
+    rateLimitDeniedBody,
+  } = require('./rate-limit.service');
+  const rateLimitCheck = await enforceSessionRateLimit(getClientIp(req));
+  if (!rateLimitCheck.allowed) {
+    const denied = rateLimitDeniedBody(rateLimitCheck);
+    return res.status(rateLimitDeniedStatus(rateLimitCheck)).json({
       authenticated: false,
-      error: 'Muitas tentativas. Tente novamente mais tarde.',
+      error: denied.error,
+      ...(denied.blocked_until ? { blocked_until: denied.blocked_until } : {}),
     });
   }
 
+  const { buildSessionResponseFromBearer } = require('./session-bearer.service');
   const token = extractBearerToken(req);
-  if (!token) {
-    return res.status(401).json({ authenticated: false, error: 'Token ausente' });
-  }
-
-  const secret = getJwtSecret();
-
-  const accessPayload = verifyAccessToken(token, secret);
-  if (accessPayload) {
-    const body = normalizePayload(accessPayload);
-    if (!body) {
-      return res.status(401).json({ authenticated: false, error: 'Payload inválido' });
-    }
-    body.user.token = token;
-    return res.json(body);
-  }
-
-  const enrollmentPayload = verifyMfaEnrollmentToken(token, secret);
-  if (enrollmentPayload) {
-    return res.status(403).json({
-      authenticated: false,
-      requires_mfa_enrollment: true,
-      error: 'Conclua o cadastro MFA antes de acessar outras páginas',
-    });
-  }
-
-  return res.status(401).json({ authenticated: false, error: 'Token inválido ou expirado' });
+  const outcome = buildSessionResponseFromBearer(token, getJwtSecret());
+  return res.status(outcome.status).json(outcome.body);
 });
 
 /** POST /api/v1/auth/logout — revoga refresh tokens (DB) ou confirma logout piloto */
@@ -776,14 +729,17 @@ router.post('/2fa/setup', async (req, res) => {
   }
 
   try {
-    const { getClientIp, RATE_LIMIT_CONFIGS } = require('./rate-limit.service');
-    const { enforceMemoryRateLimit } = require('./memory-rate-limit');
-    const setupRate = enforceMemoryRateLimit(`2fa-setup:user:${actor.userId}`, RATE_LIMIT_CONFIGS['2fa-verify']);
+    const {
+      enforceTwoFactorSetupRateLimit,
+      getClientIp,
+      rateLimitDeniedStatus,
+      rateLimitDeniedBody,
+    } = require('./rate-limit.service');
+    const setupRate = await enforceTwoFactorSetupRateLimit(actor.userId);
     if (!setupRate.allowed) {
-      return res.status(429).json({
-        success: false,
-        error: 'Muitas tentativas. Tente novamente mais tarde.',
-      });
+      return res
+        .status(rateLimitDeniedStatus(setupRate))
+        .json(rateLimitDeniedBody(setupRate));
     }
 
     if (!(await authorizeMfaEnrollment(req, res, actor))) return;
@@ -822,15 +778,31 @@ router.post('/2fa/verify-setup', async (req, res) => {
   }
 
   try {
+    const {
+      enforceTwoFactorVerifySetupRateLimit,
+      getClientIp,
+      rateLimitDeniedStatus,
+      rateLimitDeniedBody,
+    } = require('./rate-limit.service');
+    const verifySetupRate = await enforceTwoFactorVerifySetupRateLimit(actor.userId);
+    if (!verifySetupRate.allowed) {
+      return res
+        .status(rateLimitDeniedStatus(verifySetupRate))
+        .json(rateLimitDeniedBody(verifySetupRate));
+    }
+
     if (!(await authorizeMfaEnrollment(req, res, actor))) return;
     if (typeof req.body?.code !== 'string' || !/^\d{6}$/.test(req.body.code.trim())) {
       return res.status(400).json({ success: false, error: 'Informe o código de 6 dígitos.' });
     }
-    const { getClientIp } = require('./rate-limit.service');
-    const { issueLoginTokens } = require('./login.service');
-    const { getEnrollmentVerifyCompletion } = require('./two-factor.service');
+
+    const {
+      getEnrollmentVerifyCompletion,
+      promoteSessionAfterEnrollmentVerify,
+    } = require('./two-factor.service');
+
     let enrollmentCompletion = null;
-    if (typeof actor.enrollmentToken === 'string' && actor.enrollmentToken.length > 0) {
+    if (actor.enrollmentToken) {
       enrollmentCompletion = await getEnrollmentVerifyCompletion(actor.userId, actor.enrollmentToken);
       if (!enrollmentCompletion) {
         return res.status(401).json({
@@ -840,6 +812,7 @@ router.post('/2fa/verify-setup', async (req, res) => {
         });
       }
     }
+
     const result = await verifyTwoFactorSetup(actor.userId, req.body.code.trim(), {
       ...mfaActorMeta(actor),
       ipAddress: getClientIp(req),
@@ -856,28 +829,29 @@ router.post('/2fa/verify-setup', async (req, res) => {
       });
     }
 
-    if (enrollmentCompletion === 'backup_codes_only') {
-      return res.json({ success: true, data: { backup_codes: result.backup_codes } });
-    }
-    if (enrollmentCompletion === 'promote_session') {
-      const { queryDatabase } = require('./refresh-token.service');
-      const rows = await queryDatabase('SELECT * FROM users WHERE id = $1', [actor.userId]);
-      const user = rows?.[0];
-      if (!user) {
-        return res.status(403).json({ success: false, error: 'Acesso negado', enrollment_terminal: true });
-      }
-      const tokens = await issueLoginTokens(user, {
+    const completion = await promoteSessionAfterEnrollmentVerify(
+      actor.userId,
+      enrollmentCompletion,
+      result,
+      {
         ipAddress: getClientIp(req),
         userAgent: req.get('user-agent'),
         req,
-      });
-      return sendAuthJson(res, req, {
-        success: true,
-        data: { ...result, ...tokens },
+      }
+    );
+    if (!completion.ok) {
+      return res.status(completion.status).json({
+        success: false,
+        error: completion.error,
+        ...(completion.enrollment_terminal ? { enrollment_terminal: true } : {}),
       });
     }
 
-    return res.json({ success: true, data: result });
+    if (enrollmentCompletion === 'promote_session') {
+      return sendAuthJson(res, req, { success: true, data: completion.data });
+    }
+
+    return res.json({ success: true, data: completion.data });
   } catch (error) {
     console.error('[AUTH] 2fa/verify-setup error:', error.message);
     return res.status(503).json({ success: false, error: 'Serviço temporariamente indisponível' });

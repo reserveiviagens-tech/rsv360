@@ -20,6 +20,15 @@ const RATE_LIMIT_CONFIGS = {
   '2fa-verify': isDev
     ? { maxAttempts: 50, windowMs: 15 * 60 * 1000, blockDurationMs: 60 * 1000 }
     : { maxAttempts: 5, windowMs: 15 * 60 * 1000, blockDurationMs: 15 * 60 * 1000 },
+  '2fa-setup': isDev
+    ? { maxAttempts: 50, windowMs: 15 * 60 * 1000, blockDurationMs: 60 * 1000 }
+    : { maxAttempts: 5, windowMs: 15 * 60 * 1000, blockDurationMs: 15 * 60 * 1000 },
+  '2fa-verify-setup': isDev
+    ? { maxAttempts: 50, windowMs: 15 * 60 * 1000, blockDurationMs: 60 * 1000 }
+    : { maxAttempts: 5, windowMs: 15 * 60 * 1000, blockDurationMs: 15 * 60 * 1000 },
+  session: isDev
+    ? { maxAttempts: 300, windowMs: 60 * 1000, blockDurationMs: 60 * 1000 }
+    : { maxAttempts: 120, windowMs: 60 * 1000, blockDurationMs: 60 * 1000 },
   'change-password': isDev
     ? { maxAttempts: 50, windowMs: 15 * 60 * 1000, blockDurationMs: 60 * 1000 }
     : { maxAttempts: 5, windowMs: 15 * 60 * 1000, blockDurationMs: 15 * 60 * 1000 },
@@ -224,6 +233,58 @@ async function enforceTwoFactorVerifyRateLimit(identifier) {
   return checkRateLimit(identifier || 'unknown', 'temp_token', '2fa-verify');
 }
 
+function allowMemoryRateLimitFallback() {
+  return (
+    process.env.NODE_ENV !== 'production' ||
+    process.env.REDIS_DISABLED === 'true' ||
+    process.env.AUTH_RATE_LIMIT_MEMORY === 'true'
+  );
+}
+
+/**
+ * DB-backed rate limit with optional memory fallback (PR-06a / PG5 PR-2 CodeQL).
+ * Fail-closed when store is required but unavailable (production without fallback flags).
+ */
+async function enforceRateLimitWithMemoryFallback(identifier, identifierType, action, memoryKey) {
+  const allowMemoryFallback = allowMemoryRateLimitFallback();
+
+  if (isRateLimitEnabled()) {
+    const check = await checkRateLimit(identifier, identifierType, action);
+    if (!check.storeUnavailable) {
+      return check;
+    }
+    if (!allowMemoryFallback) {
+      return check;
+    }
+    console.warn(`[AUTH] rate-limit DB indisponível — fallback memória (${action})`);
+  } else if (!allowMemoryFallback) {
+    return storeUnavailableResult();
+  }
+
+  const config = RATE_LIMIT_CONFIGS[action] || RATE_LIMIT_CONFIGS.login;
+  return enforceMemoryRateLimit(memoryKey, config);
+}
+
+async function enforceSessionRateLimit(ipAddress) {
+  const ip = ipAddress || 'unknown';
+  return enforceRateLimitWithMemoryFallback(ip, 'ip', 'session', `session:ip:${ip}`);
+}
+
+async function enforceTwoFactorSetupRateLimit(userId) {
+  const id = String(userId);
+  return enforceRateLimitWithMemoryFallback(id, 'user_id', '2fa-setup', `2fa-setup:user:${id}`);
+}
+
+async function enforceTwoFactorVerifySetupRateLimit(userId) {
+  const id = String(userId);
+  return enforceRateLimitWithMemoryFallback(
+    id,
+    'user_id',
+    '2fa-verify-setup',
+    `2fa-verify-setup:user:${id}`
+  );
+}
+
 async function enforceChangePasswordRateLimit(email, ipAddress) {
   const ipCheck = await checkRateLimit(ipAddress || 'unknown', 'ip', 'change-password');
   if (!ipCheck.allowed) return ipCheck;
@@ -294,6 +355,9 @@ module.exports = {
   enforceForgotPasswordRateLimit,
   enforceResetPasswordRateLimit,
   enforceTwoFactorVerifyRateLimit,
+  enforceSessionRateLimit,
+  enforceTwoFactorSetupRateLimit,
+  enforceTwoFactorVerifySetupRateLimit,
   enforceChangePasswordRateLimit,
   enforceSsoExchangeRateLimit,
   resetLoginRateLimit,

@@ -400,6 +400,47 @@ async function verifyTwoFactorSetup(userId, code, meta = {}) {
   return { backup_codes: backupCodes };
 }
 
+function assertUserEligibleForSessionPromotion(user) {
+  if (!user) return false;
+  if (user.status != null && user.status !== 'active') return false;
+  if (user.is_active != null && user.is_active !== true) return false;
+  return true;
+}
+
+/**
+ * After successful MFA verify-setup; enrollmentCompletion was read server-side before TOTP consume.
+ * Does not branch on client headers — only on stored challenge mode + DB user row.
+ */
+async function promoteSessionAfterEnrollmentVerify(userId, enrollmentCompletion, verifyResult, meta = {}) {
+  if (!enrollmentCompletion) {
+    return { ok: true, status: 200, data: verifyResult };
+  }
+  if (enrollmentCompletion === 'backup_codes_only') {
+    return { ok: true, status: 200, data: { backup_codes: verifyResult.backup_codes } };
+  }
+  if (enrollmentCompletion !== 'promote_session') {
+    return {
+      ok: false,
+      status: 401,
+      error: 'Token inválido ou expirado',
+      enrollment_terminal: true,
+    };
+  }
+
+  const user = await getUserById(userId);
+  if (!assertUserEligibleForSessionPromotion(user)) {
+    return {
+      ok: false,
+      status: 403,
+      error: 'Acesso negado',
+      enrollment_terminal: true,
+    };
+  }
+
+  const tokens = await issueLoginTokens(user, meta);
+  return { ok: true, status: 200, data: { ...verifyResult, ...tokens } };
+}
+
 async function verifyTwoFactorLogin(payload, meta = {}) {
   const { emitMfaAudit } = require('./mfa-audit');
   const tempToken = typeof payload.temp_token === 'string' ? payload.temp_token.trim() : '';
@@ -680,6 +721,7 @@ module.exports = {
   verifyTwoFactorSetup,
   registerEnrollmentToken,
   getEnrollmentVerifyCompletion,
+  promoteSessionAfterEnrollmentVerify,
   checkEnrollmentAccess: (userId, meta) => checkEnrollmentAccess(queryDatabase, userId, meta),
   verifyTwoFactorLogin,
   disableTwoFactor,
