@@ -7,7 +7,14 @@
  * Both flags OFF by default (owner activation — never merge side-effect).
  */
 import { NextRequest, NextResponse } from 'next/server'
-import { getAdminTokenMaxAgeSeconds, signAdminToken } from '@/lib/admin-token'
+import { getAdminTokenMaxAgeSeconds, signAdminToken, type AdminTokenPayload } from '@/lib/admin-token'
+import { prepareDatabaseAdminSession } from '@/lib/admin-session'
+import {
+  adminLoginErrorMessage,
+  adminMfaChallengeResponse,
+  mfaUpstreamLoginFailureResponse,
+} from '@/lib/admin-login-response'
+import { adminMfaEnrollmentLoginResponse, clearAdminMfaEnrollmentCookie } from '@/lib/admin-mfa-enrollment'
 import { safeEqualPassword } from '@/lib/safe-equal-password'
 import {
   evaluateAdminLoginProtection,
@@ -87,6 +94,11 @@ function resetAdminLoginRateLimit(ip: string) {
   buckets.delete(`admin-login:${ip}`)
 }
 
+function recordProtectedLoginFailure(accountKey: string) {
+  if (!isLoginProtectionEnabled()) return undefined
+  return recordAdminAccountFailure(accountKey)
+}
+
 function backendAuthBase(): string {
   // Prefer in-network URL inside Docker (localhost from the container is wrong).
   return (
@@ -99,19 +111,9 @@ function backendAuthBase(): string {
   ).replace(/\/$/, '')
 }
 
-async function mintAdminCookie(
-  response: NextResponse,
-  user: { id?: string | number; email?: string; role?: string },
-) {
-  if (user.role !== 'admin' && user.role !== 'manager') {
-    throw new Error('Administrative role required')
-  }
-  const role = user.role
-  const token = await signAdminToken({
-    sub: String(user.id ?? 'admin'),
-    role,
-    email: user.email || process.env.ADMIN_LOGIN_EMAIL || 'admin@local',
-  })
+async function mintAdminCookie(response: NextResponse, payload: AdminTokenPayload) {
+  const token = await signAdminToken(payload)
+  clearAdminMfaEnrollmentCookie(response)
   response.cookies.set('admin_token', token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
@@ -122,6 +124,12 @@ async function mintAdminCookie(
 }
 
 export async function POST(request: NextRequest) {
+  const response = await handleLogin(request)
+  response.headers.set('Cache-Control', 'no-store')
+  return response
+}
+
+async function handleLogin(request: NextRequest) {
   try {
     const ip = clientIp(request)
     const limit = enforceAdminLoginRateLimit(ip)
@@ -183,12 +191,6 @@ export async function POST(request: NextRequest) {
     // MFA enforce → proxy to backend staff login for identical TOTP/enrollment.
     if (isMfaEnforceEnabled()) {
       const email = String(body?.email || process.env.ADMIN_LOGIN_EMAIL || '').trim()
-      if (!email || !password) {
-        return NextResponse.json(
-          { success: false, error: 'E-mail e senha são obrigatórios com MFA enforce' },
-          { status: 400 },
-        )
-      }
 
       const upstream = await fetch(`${backendAuthBase()}/api/v1/auth/login`, {
         method: 'POST',
@@ -206,40 +208,42 @@ export async function POST(request: NextRequest) {
       })
 
       const payload = await upstream.json().catch(() => ({}))
-      if (!upstream.ok) {
-        if (upstream.status === 401) {
-          const failure = recordAdminAccountFailure(accountKey)
-          return NextResponse.json(
-            {
-              success: false,
-              error: payload?.error || 'Credenciais invalidas.',
-              turnstile_required: failure.turnstileRequired || undefined,
-              blocked_until: failure.blockedUntil?.toISOString(),
-            },
-            { status: 401 },
-          )
-        }
-        return NextResponse.json(
-          { success: false, error: payload?.error || 'Falha no login admin.' },
-          { status: upstream.status || 502 },
-        )
+      const protectionFailure = recordProtectedLoginFailure(accountKey)
+      const failureResponse = mfaUpstreamLoginFailureResponse(upstream.status, protectionFailure)
+      if (failureResponse) {
+        return NextResponse.json(failureResponse.body, { status: failureResponse.status })
       }
+      resetAdminAccountProtection(accountKey)
 
       const data = payload?.data || payload
       if (data?.requires_2fa || data?.requires_mfa_enrollment) {
-        return NextResponse.json({ success: true, data })
+        const challenge = adminMfaChallengeResponse(data)
+        if (!challenge) {
+          return NextResponse.json(
+            { success: false, error: 'Resposta de autenticação incompleta.' },
+            { status: 502 },
+          )
+        }
+        if (challenge.requires_mfa_enrollment) {
+          return adminMfaEnrollmentLoginResponse(challenge)
+        }
+        const response = NextResponse.json({ success: true, data: challenge })
+        clearAdminMfaEnrollmentCookie(response)
+        return response
       }
 
       if (!data?.user || (data.user.role !== 'admin' && data.user.role !== 'manager')) {
         return NextResponse.json({ success: false, error: 'Acesso negado.' }, { status: 403 })
       }
 
-      resetAdminLoginRateLimit(ip)
-      resetAdminAccountProtection(accountKey)
-      const response = NextResponse.json({ success: true, data })
-      if (data?.user) {
-        await mintAdminCookie(response, data.user)
+      const session = await prepareDatabaseAdminSession(data.user)
+      if (!session) {
+        return NextResponse.json({ success: false, error: 'Acesso negado.' }, { status: 403 })
       }
+
+      resetAdminLoginRateLimit(ip)
+      const response = NextResponse.json({ success: true })
+      await mintAdminCookie(response, session)
       return response
     }
 
@@ -269,9 +273,10 @@ export async function POST(request: NextRequest) {
 
     const response = NextResponse.json({ success: true })
     await mintAdminCookie(response, {
-      id: 'admin',
+      sub: 'emergency_admin',
       role: 'admin',
       email: process.env.ADMIN_LOGIN_EMAIL || 'admin@local',
+      session_origin: 'emergency_admin',
     })
     return response
   } catch {

@@ -108,6 +108,9 @@ io.use(async (socket, next) => {
     }
 
     const decoded = jwt.verify(token, JWT_SECRET, JWT_HS256_VERIFY_OPTIONS);
+    if (decoded && decoded.purpose === 'mfa_enrollment') {
+      throw new Error('Invalid token');
+    }
     
     // Verificar usuário no banco
     const users = await queryDatabase(

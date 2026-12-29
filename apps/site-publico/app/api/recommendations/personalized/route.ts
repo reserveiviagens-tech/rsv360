@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { queryDatabase } from "@/lib/db"
 import * as jwt from "jsonwebtoken"
+import { assertNotMfaEnrollmentToken } from '@/lib/mfa-enrollment-token';
 import type { UserProfile, Product } from "@/lib/recommendation-engine"
 import { getPersonalizedProducts } from "@/lib/recommendation-engine"
 import { getJwtSecret, JWT_HS256_VERIFY_OPTIONS } from '@rsv360/shared';
@@ -28,6 +29,7 @@ export async function GET(request: NextRequest) {
       try {
         const token = authHeader.substring(7)
         const decoded: any = jwt.verify(token, getJwtSecret(), JWT_HS256_VERIFY_OPTIONS)
+        assertNotMfaEnrollmentToken(decoded);
         userId = decoded.userId || decoded.id || null
       } catch (error) {
         // Token inválido, continuar sem userId

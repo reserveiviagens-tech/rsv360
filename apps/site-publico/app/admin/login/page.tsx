@@ -58,10 +58,8 @@ export default function AdminLoginPage() {
         return
       }
 
-      if (result?.data?.requires_mfa_enrollment && result?.data?.enrollment_token) {
-        router.replace(
-          `/admin/mfa-enroll?token=${encodeURIComponent(result.data.enrollment_token)}`,
-        )
+      if (result?.data?.requires_mfa_enrollment) {
+        router.replace("/admin/mfa-enroll")
         return
       }
 

@@ -117,6 +117,9 @@ const authenticateToken = async (req, res, next) => {
 
   try {
     const decoded = jwt.verify(token, getJwtSecret(), JWT_HS256_VERIFY_OPTIONS);
+    if (decoded && decoded.purpose === 'mfa_enrollment') {
+      throw new Error('Invalid token');
+    }
     req.user = decoded;
     next();
   } catch (error) {

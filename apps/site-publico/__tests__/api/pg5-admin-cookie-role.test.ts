@@ -5,10 +5,15 @@ import { NextRequest } from 'next/server'
 import { POST as login } from '@/app/api/admin/auth/login/route'
 import { POST as verify } from '@/app/api/admin/auth/2fa/route'
 
+jest.mock('jose', () => require('../helpers/real-jose.cjs').loadRealJose())
 jest.mock('@/lib/admin-token', () => ({
+  ...jest.requireActual('@/lib/admin-token'),
   getAdminTokenMaxAgeSeconds: () => 3600,
   signAdminToken: jest.fn(async (payload: { role: string }) => `synthetic-${payload.role}`),
 }))
+jest.unmock('@/lib/db')
+
+let mockRole: string | undefined = 'admin'
 
 describe('administrative session role checks', () => {
   const originalEnv = { ...process.env }
@@ -18,6 +23,23 @@ describe('administrative session role checks', () => {
   beforeEach(() => {
     process.env.AUTH_MFA_ENFORCE = 'true'
     process.env.AUTH_LOGIN_PROTECTION_ENABLED = 'false'
+    const db = require('@/lib/db') as typeof import('@/lib/db')
+    const pool = {
+      query: async (_sql: string, params: number[]) => ({
+        rows: [
+          {
+            id: params[0],
+            role: mockRole,
+            has_status: false,
+            has_is_active: true,
+            status: null,
+            is_active: true,
+            email: 'person@example.test',
+          },
+        ],
+      }),
+    }
+    db.__setMockPool(pool as unknown as import('pg').Pool)
   })
 
   afterEach(() => {
@@ -26,6 +48,7 @@ describe('administrative session role checks', () => {
   })
 
   function mockUpstream(role?: string) {
+    mockRole = role
     global.fetch = jest.fn(async () => ({
       ok: true,
       status: 200,

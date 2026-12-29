@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { queryDatabase } from '@/lib/db';
 import * as jwt from 'jsonwebtoken';
+import { assertNotMfaEnrollmentToken } from '@/lib/mfa-enrollment-token';
 import { getJwtSecret, JWT_HS256_VERIFY_OPTIONS } from '@rsv360/shared';
 import { jsonInternalError } from '@/lib/api-error';
 
@@ -15,6 +16,7 @@ export async function POST(request: NextRequest) {
         const token = authHeader.substring(7);
         const JWT_SECRET = getJwtSecret();
         const decoded: any = jwt.verify(token, JWT_SECRET, JWT_HS256_VERIFY_OPTIONS);
+        assertNotMfaEnrollmentToken(decoded);
         userId = decoded.userId || decoded.id;
       } catch (error) {
         // Token inválido, continuar sem userId

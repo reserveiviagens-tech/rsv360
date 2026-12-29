@@ -46,6 +46,9 @@ io.use(async (socket, next) => {
     }
 
     const decoded = jwt.verify(token, JWT_SECRET, JWT_HS256_VERIFY_OPTIONS);
+    if (decoded && decoded.purpose === 'mfa_enrollment') {
+      throw new Error('Invalid token');
+    }
     const result = await pool.query(
       'SELECT id, email, name, role, status FROM users WHERE id = $1',
       [decoded.userId || decoded.id]

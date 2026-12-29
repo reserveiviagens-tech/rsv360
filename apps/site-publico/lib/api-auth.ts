@@ -5,6 +5,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import * as jwt from 'jsonwebtoken';
+import { assertNotMfaEnrollmentToken } from '@/lib/mfa-enrollment-token';
 import { queryDatabase } from './db';
 import { getJwtSecret, JWT_HS256_VERIFY_OPTIONS } from '@rsv360/shared';
 
@@ -41,6 +42,7 @@ export async function verifyToken(token: string): Promise<AuthenticatedUser> {
   
   try {
     const decoded = jwt.verify(token, JWT_SECRET, JWT_HS256_VERIFY_OPTIONS) as any;
+    assertNotMfaEnrollmentToken(decoded);
     
     // Buscar usuário no banco para garantir que ainda está ativo
     const users = await queryDatabase(

@@ -1,5 +1,5 @@
 ﻿import { NextRequest } from 'next/server';
-import type { AdminTokenPayload } from '@/lib/admin-token';
+import { isValidAdminIdentity, type AdminTokenPayload } from '@/lib/admin-token';
 import { verifyCurrentAdminSession } from '@/lib/admin-session';
 
 function extractBearerToken(request: NextRequest): string | null {
@@ -18,11 +18,11 @@ export async function verifyAdminApiRequest(
   const token = extractBearerToken(request);
   if (!token) return null;
   const payload = await verifyCurrentAdminSession(token);
-  const role = payload?.role;
-  if (!payload?.sub || !role || !STAFF_ROLES.has(role)) return null;
+  if (!isValidAdminIdentity(payload) || !STAFF_ROLES.has(payload.role)) return null;
   return {
-    sub: String(payload.sub),
-    role: role as 'admin' | 'manager',
+    sub: payload.sub,
+    role: payload.role,
     email: typeof payload.email === 'string' ? payload.email : undefined,
+    session_origin: payload.session_origin,
   };
 }

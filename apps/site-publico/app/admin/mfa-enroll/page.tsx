@@ -1,38 +1,28 @@
 "use client"
 
 /**
- * PR-06c — MFA enrollment (admin). Only usable with enrollment_token from login.
+ * PR-06c — MFA enrollment (admin). Uses the HttpOnly enrollment cookie issued by login.
  * Other admin pages remain blocked until setup completes (session purpose gate on backend).
  */
 import { useState } from "react"
-import { useRouter, useSearchParams } from "next/navigation"
+import { useRouter } from "next/navigation"
 
 export default function AdminMfaEnrollPage() {
   const router = useRouter()
-  const searchParams = useSearchParams()
-  const enrollmentToken = searchParams?.get("token") || ""
   const [code, setCode] = useState("")
   const [qr, setQr] = useState<string | null>(null)
   const [backupCodes, setBackupCodes] = useState<string[] | null>(null)
   const [error, setError] = useState("")
   const [started, setStarted] = useState(false)
 
-  const backendBase = () =>
-    (process.env.NEXT_PUBLIC_API_URL || process.env.NEXT_PUBLIC_BACKEND_URL || "http://127.0.0.1:3002").replace(
-      /\/$/,
-      "",
-    )
-
   const startEnrollment = async () => {
     setError("")
-    if (!enrollmentToken) {
-      setError("Token de enrollment ausente. Faça login novamente.")
-      return
-    }
     try {
-      const res = await fetch(`${backendBase()}/api/v1/auth/2fa/setup`, {
+      const res = await fetch("/api/admin/auth/mfa-enroll/setup", {
         method: "POST",
-        headers: { Authorization: `Bearer ${enrollmentToken}` },
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
       })
       const json = await res.json().catch(() => ({}))
       if (!res.ok) {
@@ -50,10 +40,10 @@ export default function AdminMfaEnrollPage() {
     e.preventDefault()
     setError("")
     try {
-      const res = await fetch(`${backendBase()}/api/v1/auth/2fa/verify-setup`, {
+      const res = await fetch("/api/admin/auth/mfa-enroll/verify", {
         method: "POST",
+        credentials: "same-origin",
         headers: {
-          Authorization: `Bearer ${enrollmentToken}`,
           "Content-Type": "application/json",
         },
         body: JSON.stringify({ code }),
