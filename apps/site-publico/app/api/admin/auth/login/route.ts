@@ -204,8 +204,9 @@ async function handleLogin(request: NextRequest) {
       })
 
       const payload = await upstream.json().catch(() => ({}))
-      if (!upstream.ok) {
-        const protectionFailure = recordProtectedLoginFailure(accountKey)
+      const protectionFailure = recordProtectedLoginFailure(accountKey)
+      const upstreamOk = upstream.ok === true
+      if (!upstreamOk) {
         const httpStatus = upstream.status || 502
         const responseStatus =
           httpStatus >= 400 && httpStatus < 600 ? httpStatus : 502
@@ -220,6 +221,7 @@ async function handleLogin(request: NextRequest) {
           { status: publicStatus },
         )
       }
+      resetAdminAccountProtection(accountKey)
 
       const data = payload?.data || payload
       if (data?.requires_2fa || data?.requires_mfa_enrollment) {
@@ -248,7 +250,6 @@ async function handleLogin(request: NextRequest) {
       }
 
       resetAdminLoginRateLimit(ip)
-      resetAdminAccountProtection(accountKey)
       const response = NextResponse.json({ success: true })
       await mintAdminCookie(response, session)
       return response
