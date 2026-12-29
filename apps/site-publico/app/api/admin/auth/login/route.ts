@@ -187,19 +187,6 @@ async function handleLogin(request: NextRequest) {
     // MFA enforce → proxy to backend staff login for identical TOTP/enrollment.
     if (isMfaEnforceEnabled()) {
       const email = String(body?.email || process.env.ADMIN_LOGIN_EMAIL || '').trim()
-      const credentialsIncomplete = email.length === 0 || password.length === 0
-      if (credentialsIncomplete) {
-        const protectionFailure = recordProtectedLoginFailure(accountKey)
-        return NextResponse.json(
-          {
-            success: false,
-            error: 'E-mail e senha são obrigatórios com MFA enforce',
-            turnstile_required: protectionFailure?.turnstileRequired || undefined,
-            blocked_until: protectionFailure?.blockedUntil?.toISOString(),
-          },
-          { status: 400 },
-        )
-      }
 
       const upstream = await fetch(`${backendAuthBase()}/api/v1/auth/login`, {
         method: 'POST',
@@ -218,18 +205,19 @@ async function handleLogin(request: NextRequest) {
 
       const payload = await upstream.json().catch(() => ({}))
       if (!upstream.ok) {
+        const protectionFailure = recordProtectedLoginFailure(accountKey)
         const httpStatus = upstream.status || 502
-        const clientError = httpStatus >= 400 && httpStatus < 500
-        const protectionFailure = clientError ? recordProtectedLoginFailure(accountKey) : undefined
-        const responseStatus = httpStatus === 401 ? 401 : httpStatus >= 400 && httpStatus < 600 ? httpStatus : 502
+        const responseStatus =
+          httpStatus >= 400 && httpStatus < 600 ? httpStatus : 502
+        const publicStatus = responseStatus === 401 ? 401 : responseStatus
         return NextResponse.json(
           {
             success: false,
-            error: adminLoginErrorMessage(responseStatus === 401 ? 401 : responseStatus),
+            error: adminLoginErrorMessage(publicStatus === 401 ? 401 : publicStatus),
             turnstile_required: protectionFailure?.turnstileRequired || undefined,
             blocked_until: protectionFailure?.blockedUntil?.toISOString(),
           },
-          { status: responseStatus },
+          { status: publicStatus },
         )
       }
 
