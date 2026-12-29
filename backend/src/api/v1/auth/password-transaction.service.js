@@ -140,10 +140,15 @@ async function revokeMfaAndRefreshTx(client, userId, refreshReason = 'Senha alte
   }
 }
 
-async function invalidateAllActiveResetTokensTx(client, userId) {
+/**
+ * CA-A03 — password change invalidates outstanding reset links without setting used_at
+ * (used_at means consumed by the reset flow only).
+ */
+async function expireActiveResetTokensOnPasswordChangeTx(client, userId) {
   await client.query(
-    `UPDATE password_reset_tokens SET used_at = CURRENT_TIMESTAMP
-     WHERE user_id = $1 AND used_at IS NULL`,
+    `UPDATE password_reset_tokens
+        SET expires_at = CURRENT_TIMESTAMP
+      WHERE user_id = $1 AND used_at IS NULL`,
     [userId],
   );
 }
@@ -250,7 +255,7 @@ async function changePasswordInTransaction(params, auditMeta = {}) {
       }
 
       await bumpCredentialEpoch(client, userId);
-      await invalidateAllActiveResetTokensTx(client, userId);
+      await expireActiveResetTokensOnPasswordChangeTx(client, userId);
       await revokeMfaAndRefreshTx(client, userId);
       await insertPasswordAuditTx(client, 'PasswordChanged', {
         userId,
@@ -275,11 +280,11 @@ async function changePasswordInTransaction(params, auditMeta = {}) {
 }
 
 /**
- * @param {{ tokenRowId: number, userId: number, passwordHash: string }} params
+ * @param {{ tokenRowId: number, userId: number, passwordHash: string, expectedAuthEpoch: number }} params
  * @param {{ ipAddress?: string, surface?: string }} auditMeta
  */
 async function resetPasswordInTransaction(params, auditMeta = {}) {
-  const { tokenRowId, userId, passwordHash } = params;
+  const { tokenRowId, userId, passwordHash, expectedAuthEpoch } = params;
 
   try {
     await withUserPasswordTransaction(userId, async (client) => {
@@ -288,6 +293,11 @@ async function resetPasswordInTransaction(params, auditMeta = {}) {
       ]);
       const row = users.rows[0];
       if (!row || !isUserActiveForPasswordOps(row)) {
+        const err = new Error('Invalid token');
+        err.code = 'AUTH_FAILED';
+        throw err;
+      }
+      if (Number(row.auth_epoch) !== Number(expectedAuthEpoch)) {
         const err = new Error('Invalid token');
         err.code = 'AUTH_FAILED';
         throw err;
