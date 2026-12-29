@@ -90,6 +90,11 @@ function resetAdminLoginRateLimit(ip: string) {
   buckets.delete(`admin-login:${ip}`)
 }
 
+function recordProtectedLoginFailure(accountKey: string) {
+  if (!isLoginProtectionEnabled()) return undefined
+  return recordAdminAccountFailure(accountKey)
+}
+
 function backendAuthBase(): string {
   // Prefer in-network URL inside Docker (localhost from the container is wrong).
   return (
@@ -182,9 +187,16 @@ async function handleLogin(request: NextRequest) {
     // MFA enforce → proxy to backend staff login for identical TOTP/enrollment.
     if (isMfaEnforceEnabled()) {
       const email = String(body?.email || process.env.ADMIN_LOGIN_EMAIL || '').trim()
-      if (!email || !password) {
+      const credentialsIncomplete = email.length === 0 || password.length === 0
+      if (credentialsIncomplete) {
+        const protectionFailure = recordProtectedLoginFailure(accountKey)
         return NextResponse.json(
-          { success: false, error: 'E-mail e senha são obrigatórios com MFA enforce' },
+          {
+            success: false,
+            error: 'E-mail e senha são obrigatórios com MFA enforce',
+            turnstile_required: protectionFailure?.turnstileRequired || undefined,
+            blocked_until: protectionFailure?.blockedUntil?.toISOString(),
+          },
           { status: 400 },
         )
       }
@@ -206,21 +218,18 @@ async function handleLogin(request: NextRequest) {
 
       const payload = await upstream.json().catch(() => ({}))
       if (!upstream.ok) {
-        if (upstream.status === 401) {
-          const failure = recordAdminAccountFailure(accountKey)
-          return NextResponse.json(
-            {
-              success: false,
-              error: adminLoginErrorMessage(401),
-              turnstile_required: failure.turnstileRequired || undefined,
-              blocked_until: failure.blockedUntil?.toISOString(),
-            },
-            { status: 401 },
-          )
-        }
+        const httpStatus = upstream.status || 502
+        const clientError = httpStatus >= 400 && httpStatus < 500
+        const protectionFailure = clientError ? recordProtectedLoginFailure(accountKey) : undefined
+        const responseStatus = httpStatus === 401 ? 401 : httpStatus >= 400 && httpStatus < 600 ? httpStatus : 502
         return NextResponse.json(
-          { success: false, error: adminLoginErrorMessage(upstream.status) },
-          { status: upstream.status || 502 },
+          {
+            success: false,
+            error: adminLoginErrorMessage(responseStatus === 401 ? 401 : responseStatus),
+            turnstile_required: protectionFailure?.turnstileRequired || undefined,
+            blocked_until: protectionFailure?.blockedUntil?.toISOString(),
+          },
+          { status: responseStatus },
         )
       }
 
