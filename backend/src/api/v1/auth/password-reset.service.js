@@ -245,12 +245,19 @@ async function resetPasswordWithToken(payload, meta = {}) {
     return { error: 'invalid_token', status: 401, message: 'Token inválido ou expirado' };
   }
 
+  const epochRows = await queryDatabase(
+    `SELECT auth_epoch FROM users WHERE id = $1 LIMIT 1`,
+    [resetRow.user_id],
+  );
+  const expectedAuthEpoch = Number(epochRows?.[0]?.auth_epoch ?? 0);
+
   const passwordHash = await hashPassword(password);
   const txResult = await resetPasswordInTransaction(
     {
       tokenRowId: resetRow.id,
       userId: resetRow.user_id,
       passwordHash,
+      expectedAuthEpoch,
     },
     { ipAddress: meta.ipAddress, surface: meta.surface },
   );

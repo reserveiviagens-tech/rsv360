@@ -305,6 +305,64 @@ function isDbRefreshEnabled() {
   return Boolean(process.env.DATABASE_URL);
 }
 
+/**
+ * Run a callback inside a single DB transaction (row locks via FOR UPDATE in caller).
+ * Returns null when pool/DATABASE_URL is unavailable.
+ * On failure after BEGIN: ROLLBACK when possible; release(err) discards broken clients from the pool.
+ * COMMIT failure may be indeterminate on the wire (server ack lost). Integration RL-ATOMIC-14
+ * covers only COMMIT rejected before the server processes the command, not a lost ack after commit.
+ */
+async function withDatabaseTransaction(operation) {
+  const db = getPool();
+  if (!db) return null;
+
+  let client;
+  let clientReleased = false;
+  const releaseClient = (err) => {
+    if (clientReleased || !client) return;
+    clientReleased = true;
+    client.release(err);
+  };
+
+  try {
+    client = await db.connect();
+  } catch (connectError) {
+    throw connectError;
+  }
+
+  try {
+    await client.query('BEGIN');
+    const query = async (sql, params = []) => (await client.query(sql, params)).rows;
+    const result = await operation(query);
+    try {
+      await client.query('COMMIT');
+    } catch (commitError) {
+      console.error('[AUTH] rate-limit COMMIT indeterminate (may have persisted):', commitError.message);
+      try {
+        await client.query('ROLLBACK');
+      } catch (rollbackAfterCommitErr) {
+        releaseClient(rollbackAfterCommitErr);
+        throw commitError;
+      }
+      releaseClient(commitError);
+      throw commitError;
+    }
+    releaseClient();
+    return result;
+  } catch (error) {
+    if (!clientReleased) {
+      try {
+        await client.query('ROLLBACK');
+      } catch (rollbackError) {
+        releaseClient(rollbackError);
+        throw error;
+      }
+      releaseClient(error);
+    }
+    throw error;
+  }
+}
+
 /** Serialize MFA state changes for one user across backend processes. */
 async function withUserMfaTransaction(userId, operation) {
   const db = getPool();
@@ -348,6 +406,7 @@ async function revokeUserMfaEnrollmentTokens(userId) {
 module.exports = {
   getPool,
   endPoolForTests,
+  withDatabaseTransaction,
   withUserMfaTransaction,
   revokeUserMfaEnrollmentTokens,
   isDbRefreshEnabled,

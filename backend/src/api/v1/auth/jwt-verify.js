@@ -62,7 +62,18 @@ function verifyJwt(token, secret, options = {}) {
 }
 
 function verifyAccessToken(token, secret) {
-  return verifyJwt(token, secret);
+  const payload = verifyJwt(token, secret);
+  if (!payload) return null;
+  if (payload.purpose === 'mfa_enrollment') return null;
+  if (payload.type === 'refresh') return null;
+  return payload;
+}
+
+function verifyMfaEnrollmentToken(token, secret) {
+  const payload = verifyJwt(token, secret);
+  if (!payload || payload.purpose !== 'mfa_enrollment') return null;
+  if (typeof payload.exp !== 'number' || !Number.isFinite(payload.exp)) return null;
+  return payload;
 }
 
 function verifyRefreshToken(token, secret) {
@@ -71,7 +82,8 @@ function verifyRefreshToken(token, secret) {
 
 function signJwt(payload, secret, expiresInSeconds) {
   const header = base64UrlEncode(Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })));
-  const bodyPayload = { ...payload, exp: Math.floor(Date.now() / 1000) + expiresInSeconds };
+  const now = Math.floor(Date.now() / 1000);
+  const bodyPayload = { ...payload, iat: payload.iat ?? now, exp: now + expiresInSeconds };
   const encodedPayload = base64UrlEncode(Buffer.from(JSON.stringify(bodyPayload)));
   const signature = base64UrlEncode(
     crypto.createHmac('sha256', secret).update(`${header}.${encodedPayload}`).digest()
@@ -90,6 +102,7 @@ function extractBearerToken(req) {
 
 module.exports = {
   verifyAccessToken,
+  verifyMfaEnrollmentToken,
   verifyRefreshToken,
   verifyJwt,
   signJwt,

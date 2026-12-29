@@ -148,23 +148,163 @@ async function verifyBackupCode(row, backupCode) {
   return false;
 }
 
+const ENROLLMENT_PREFIX = 'mfa-enrollment:';
+
+function mfaTransaction(userId, operation) {
+  const { withUserMfaTransaction } = require('./refresh-token.service');
+  return withUserMfaTransaction(userId, operation);
+}
+
+/** Server-side enrollment completion mode (stored in challenge row, not client headers). */
+function enrollmentStorageKey(token, completionMode = 'promote_session') {
+  const digest = hashToken(token);
+  if (completionMode === 'backup_codes_only') {
+    return `${ENROLLMENT_PREFIX}backup:${digest}`;
+  }
+  return `${ENROLLMENT_PREFIX}promote:${digest}`;
+}
+
+function enrollmentLookupKeys(token) {
+  const digest = hashToken(token);
+  return [
+    `${ENROLLMENT_PREFIX}promote:${digest}`,
+    `${ENROLLMENT_PREFIX}backup:${digest}`,
+    `${ENROLLMENT_PREFIX}${digest}`,
+  ];
+}
+
+async function consumeEnrollmentTokens(query, userId) {
+  await query(
+    `UPDATE login_2fa_challenges
+        SET consumed_at = CURRENT_TIMESTAMP
+      WHERE user_id = $1
+        AND temp_token_hash LIKE 'mfa-enrollment:%'
+        AND consumed_at IS NULL`,
+    [userId]
+  );
+}
+
+async function checkEnrollmentAccess(query, userId, meta, lockUser = false) {
+  const rows = await query(
+    `SELECT * FROM users WHERE id = $1${lockUser ? ' FOR SHARE' : ''}`,
+    [userId]
+  );
+  const user = rows?.[0];
+  if (!user) return { error: 'access_denied', status: 403, message: 'Acesso negado' };
+
+  const hasStatus = Object.prototype.hasOwnProperty.call(user, 'status');
+  const hasActive = Object.prototype.hasOwnProperty.call(user, 'is_active');
+  const active =
+    (hasStatus || hasActive) &&
+    (!hasStatus || user.status === 'active') &&
+    (!hasActive || user.is_active === true);
+
+  if (meta.enrollmentToken) {
+    if (
+      !active ||
+      (user.role !== 'admin' && user.role !== 'manager') ||
+      user.role !== meta.role
+    ) {
+      return { error: 'access_denied', status: 403, message: 'Acesso negado' };
+    }
+    const tokens = await query(
+      `SELECT id FROM login_2fa_challenges
+        WHERE user_id = $1 AND temp_token_hash = ANY($2::text[])
+          AND consumed_at IS NULL AND expires_at > CURRENT_TIMESTAMP`,
+      [userId, enrollmentLookupKeys(meta.enrollmentToken)]
+    );
+    if (!tokens?.length) {
+      return { error: 'invalid_token', status: 401, message: 'Token inválido ou expirado' };
+    }
+  } else if (meta.checkCurrentUser) {
+    if (!active || user.role !== meta.role) {
+      return { error: 'access_denied', status: 403, message: 'Acesso negado' };
+    }
+  }
+  return { user };
+}
+
+async function registerEnrollmentToken(userId, token, expiresAt, authenticatedUser, options = {}) {
+  const completionMode =
+    options.completionMode === 'backup_codes_only' ? 'backup_codes_only' : 'promote_session';
+  return mfaTransaction(userId, async (query) => {
+    if (authenticatedUser) {
+      const users = await query('SELECT * FROM users WHERE id = $1 FOR SHARE', [userId]);
+      const current = users[0];
+      if (
+        !current ||
+        getStoredPasswordHash(current) !== getStoredPasswordHash(authenticatedUser) ||
+        current.role !== authenticatedUser.role ||
+        current.status !== authenticatedUser.status ||
+        current.is_active !== authenticatedUser.is_active
+      ) {
+        return false;
+      }
+    }
+    const enabled = await query(
+      'SELECT user_id FROM user_2fa WHERE user_id = $1 AND enabled_at IS NOT NULL',
+      [userId]
+    );
+    if (enabled.length) return false;
+    await query(
+      `DELETE FROM login_2fa_challenges
+        WHERE user_id = $1 AND temp_token_hash LIKE 'mfa-enrollment:%'
+          AND expires_at <= CURRENT_TIMESTAMP`,
+      [userId]
+    );
+    await query(
+      `INSERT INTO login_2fa_challenges (temp_token_hash, user_id, expires_at)
+       VALUES ($1, $2, $3)`,
+      [enrollmentStorageKey(token, completionMode), userId, new Date(expiresAt * 1000).toISOString()]
+    );
+    return true;
+  });
+}
+
+async function getEnrollmentVerifyCompletion(userId, enrollmentToken) {
+  const rows = await queryDatabase(
+    `SELECT temp_token_hash FROM login_2fa_challenges
+       WHERE user_id = $1 AND temp_token_hash = ANY($2::text[])
+         AND consumed_at IS NULL AND expires_at > CURRENT_TIMESTAMP
+       LIMIT 1`,
+    [userId, enrollmentLookupKeys(enrollmentToken)]
+  );
+  const hash = rows?.[0]?.temp_token_hash;
+  if (!hash || typeof hash !== 'string') return null;
+  if (hash.includes(':backup:')) return 'backup_codes_only';
+  return 'promote_session';
+}
+
 async function setupTwoFactor(userId, email, meta = {}) {
   const { emitMfaAudit } = require('./mfa-audit');
   const secret = generateSecret(20);
   const encrypted = encryptSecret(secret);
 
-  await queryDatabase(
-    `INSERT INTO user_2fa (user_id, totp_secret_encrypted, enabled_at, backup_codes_hash, last_totp_step, last_totp_used_at)
-     VALUES ($1, $2, NULL, NULL, NULL, NULL)
-     ON CONFLICT (user_id)
-     DO UPDATE SET totp_secret_encrypted = EXCLUDED.totp_secret_encrypted,
-                   enabled_at = NULL,
-                   backup_codes_hash = NULL,
-                   last_totp_step = NULL,
-                   last_totp_used_at = NULL,
-                   updated_at = CURRENT_TIMESTAMP`,
-    [userId, encrypted]
-  );
+  const failure = await mfaTransaction(userId, async (query) => {
+    if (meta.enrollmentToken || meta.checkCurrentUser) {
+      const access = await checkEnrollmentAccess(query, userId, meta, true);
+      if (access.error) return access;
+    }
+    const rows = await query(
+      `INSERT INTO user_2fa (user_id, totp_secret_encrypted, enabled_at, backup_codes_hash, last_totp_step, last_totp_used_at)
+       VALUES ($1, $2, NULL, NULL, NULL, NULL)
+       ON CONFLICT (user_id)
+       DO UPDATE SET totp_secret_encrypted = EXCLUDED.totp_secret_encrypted,
+                     enabled_at = NULL,
+                     backup_codes_hash = NULL,
+                     last_totp_step = NULL,
+                     last_totp_used_at = NULL,
+                     updated_at = CURRENT_TIMESTAMP
+       WHERE user_2fa.enabled_at IS NULL
+       RETURNING user_id`,
+      [userId, encrypted]
+    );
+    if (!rows.length) {
+      return { error: 'invalid_state', status: 400, message: '2FA já ativo' };
+    }
+    return null;
+  });
+  if (failure) return failure;
 
   const otpauthUrl = generateURI({
     issuer: APP_NAME,
@@ -225,14 +365,29 @@ async function verifyTwoFactorSetup(userId, code, meta = {}) {
   const backupCodes = generateBackupCodes();
   const backupHashes = await hashBackupCodes(backupCodes);
 
-  await queryDatabase(
-    `UPDATE user_2fa
-     SET enabled_at = CURRENT_TIMESTAMP,
-         backup_codes_hash = $1::jsonb,
-         updated_at = CURRENT_TIMESTAMP
-     WHERE user_id = $2`,
-    [JSON.stringify(backupHashes), userId]
-  );
+  const failure = await mfaTransaction(userId, async (query) => {
+    if (meta.enrollmentToken || meta.checkCurrentUser) {
+      const access = await checkEnrollmentAccess(query, userId, meta, true);
+      if (access.error) return access;
+    }
+    const rows = await query(
+      `UPDATE user_2fa
+       SET enabled_at = CURRENT_TIMESTAMP,
+           backup_codes_hash = $1::jsonb,
+           updated_at = CURRENT_TIMESTAMP
+       WHERE user_id = $2
+         AND enabled_at IS NULL
+         AND totp_secret_encrypted = $3
+       RETURNING user_id`,
+      [JSON.stringify(backupHashes), userId, row.totp_secret_encrypted]
+    );
+    if (!rows.length) {
+      return { error: 'invalid_state', status: 400, message: '2FA já ativo ou setup não iniciado' };
+    }
+    await consumeEnrollmentTokens(query, userId);
+    return null;
+  });
+  if (failure) return failure;
 
   emitMfaAudit('MFAEnrollmentCompleted', {
     userId,
@@ -243,6 +398,47 @@ async function verifyTwoFactorSetup(userId, code, meta = {}) {
   });
 
   return { backup_codes: backupCodes };
+}
+
+function assertUserEligibleForSessionPromotion(user) {
+  if (!user) return false;
+  if (user.status != null && user.status !== 'active') return false;
+  if (user.is_active != null && user.is_active !== true) return false;
+  return true;
+}
+
+/**
+ * After successful MFA verify-setup; enrollmentCompletion was read server-side before TOTP consume.
+ * Does not branch on client headers — only on stored challenge mode + DB user row.
+ */
+async function promoteSessionAfterEnrollmentVerify(userId, enrollmentCompletion, verifyResult, meta = {}) {
+  if (!enrollmentCompletion) {
+    return { ok: true, status: 200, data: verifyResult };
+  }
+  if (enrollmentCompletion === 'backup_codes_only') {
+    return { ok: true, status: 200, data: { backup_codes: verifyResult.backup_codes } };
+  }
+  if (enrollmentCompletion !== 'promote_session') {
+    return {
+      ok: false,
+      status: 401,
+      error: 'Token inválido ou expirado',
+      enrollment_terminal: true,
+    };
+  }
+
+  const user = await getUserById(userId);
+  if (!assertUserEligibleForSessionPromotion(user)) {
+    return {
+      ok: false,
+      status: 403,
+      error: 'Acesso negado',
+      enrollment_terminal: true,
+    };
+  }
+
+  const tokens = await issueLoginTokens(user, meta);
+  return { ok: true, status: 200, data: { ...verifyResult, ...tokens } };
 }
 
 async function verifyTwoFactorLogin(payload, meta = {}) {
@@ -355,7 +551,10 @@ async function disableTwoFactor(userId, password, code, meta = {}) {
     }
   }
 
-  await queryDatabase('DELETE FROM user_2fa WHERE user_id = $1', [userId]);
+  await mfaTransaction(userId, async (query) => {
+    await consumeEnrollmentTokens(query, userId);
+    await query('DELETE FROM user_2fa WHERE user_id = $1', [userId]);
+  });
   emitMfaAudit('MFAResetCompleted', {
     userId,
     role: user.role,
@@ -427,8 +626,10 @@ async function adminResetTwoFactor(targetUserId, operatorMeta = {}) {
     detail: `operator:${operatorMeta.operatorId || 'unknown'}`,
   });
 
-  await queryDatabase('DELETE FROM user_2fa WHERE user_id = $1', [targetUserId]);
-  await queryDatabase('DELETE FROM login_2fa_challenges WHERE user_id = $1', [targetUserId]);
+  await mfaTransaction(targetUserId, async (query) => {
+    await query('DELETE FROM user_2fa WHERE user_id = $1', [targetUserId]);
+    await query('DELETE FROM login_2fa_challenges WHERE user_id = $1', [targetUserId]);
+  });
 
   emitMfaAudit('MFAResetCompleted', {
     userId: targetUserId,
@@ -518,6 +719,10 @@ module.exports = {
   createLoginChallenge,
   setupTwoFactor,
   verifyTwoFactorSetup,
+  registerEnrollmentToken,
+  getEnrollmentVerifyCompletion,
+  promoteSessionAfterEnrollmentVerify,
+  checkEnrollmentAccess: (userId, meta) => checkEnrollmentAccess(queryDatabase, userId, meta),
   verifyTwoFactorLogin,
   disableTwoFactor,
   regenerateBackupCodes,
