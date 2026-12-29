@@ -9,7 +9,11 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAdminTokenMaxAgeSeconds, signAdminToken, type AdminTokenPayload } from '@/lib/admin-token'
 import { prepareDatabaseAdminSession } from '@/lib/admin-session'
-import { adminLoginErrorMessage, adminMfaChallengeResponse } from '@/lib/admin-login-response'
+import {
+  adminLoginErrorMessage,
+  adminMfaChallengeResponse,
+  mfaUpstreamLoginFailureResponse,
+} from '@/lib/admin-login-response'
 import { adminMfaEnrollmentLoginResponse, clearAdminMfaEnrollmentCookie } from '@/lib/admin-mfa-enrollment'
 import { safeEqualPassword } from '@/lib/safe-equal-password'
 import {
@@ -204,22 +208,12 @@ async function handleLogin(request: NextRequest) {
       })
 
       const payload = await upstream.json().catch(() => ({}))
-      if (!upstream.ok) {
-        const protectionFailure = recordProtectedLoginFailure(accountKey)
-        const httpStatus = upstream.status || 502
-        const responseStatus =
-          httpStatus >= 400 && httpStatus < 600 ? httpStatus : 502
-        const publicStatus = responseStatus === 401 ? 401 : responseStatus
-        return NextResponse.json(
-          {
-            success: false,
-            error: adminLoginErrorMessage(publicStatus === 401 ? 401 : publicStatus),
-            turnstile_required: protectionFailure?.turnstileRequired || undefined,
-            blocked_until: protectionFailure?.blockedUntil?.toISOString(),
-          },
-          { status: publicStatus },
-        )
+      const protectionFailure = recordProtectedLoginFailure(accountKey)
+      const failureResponse = mfaUpstreamLoginFailureResponse(upstream.status, protectionFailure)
+      if (failureResponse) {
+        return NextResponse.json(failureResponse.body, { status: failureResponse.status })
       }
+      resetAdminAccountProtection(accountKey)
 
       const data = payload?.data || payload
       if (data?.requires_2fa || data?.requires_mfa_enrollment) {
@@ -248,7 +242,6 @@ async function handleLogin(request: NextRequest) {
       }
 
       resetAdminLoginRateLimit(ip)
-      resetAdminAccountProtection(accountKey)
       const response = NextResponse.json({ success: true })
       await mintAdminCookie(response, session)
       return response
