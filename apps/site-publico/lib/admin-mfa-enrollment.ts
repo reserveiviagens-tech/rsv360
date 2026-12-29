@@ -1,4 +1,3 @@
-import { createHmac } from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { assertCookieMutationOrigin } from '../../../packages/shared/dist/http/cors-origins.js';
 import { findCurrentDatabaseAdmin } from '@/lib/admin-session';
@@ -103,16 +102,9 @@ export function adminMfaEnrollmentLoginResponse(challenge: Data): NextResponse {
   return response;
 }
 
-/** Opaque rate-limit key — HMAC(server secret, token), not a password hash. */
-function enrollmentRateLimitKey(token: string): string {
-  const secret = process.env.ADMIN_JWT_SECRET || process.env.JWT_SECRET;
-  if (!secret) {
-    if (process.env.NODE_ENV === 'production') {
-      throw new Error('ADMIN_JWT_SECRET nao configurado');
-    }
-    return createHmac('sha256', 'test-mfa-enrollment-rate-limit').update(token).digest('hex');
-  }
-  return createHmac('sha256', secret).update(token).digest('hex');
+/** Exact enrollment cookie value — per-token bucket (forged ≠ legitimate string). */
+function enrollmentTokenKey(token: string): string {
+  return `mfa-enroll-tok:${token}`;
 }
 
 function backendAuthBase(): string {
@@ -137,7 +129,7 @@ function consume(token: string): boolean {
   for (const [key, bucket] of buckets) {
     if (now >= bucket.resetAt) buckets.delete(key);
   }
-  const key = enrollmentRateLimitKey(token);
+  const key = enrollmentTokenKey(token);
   let bucket = buckets.get(key);
   if (!bucket) {
     if (buckets.size >= MAX_BUCKETS) {
@@ -204,7 +196,7 @@ export async function handleAdminMfaEnrollment(
   }
 
   const { active } = state();
-  const activeKey = enrollmentRateLimitKey(token);
+  const activeKey = enrollmentTokenKey(token);
   if (active.has(activeKey)) {
     return json({ success: false, error: 'Já existe uma operação de cadastro em andamento.' }, 409);
   }
