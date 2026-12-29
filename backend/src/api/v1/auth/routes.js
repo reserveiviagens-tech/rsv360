@@ -1,5 +1,6 @@
 const { getJwtSecret, getJwtRefreshSecret } = require('@rsv360/shared');
 const express = require('express');
+const rateLimit = require('express-rate-limit');
 const crypto = require('crypto');
 const { verifyAccessToken, verifyMfaEnrollmentToken, verifyRefreshToken, signJwt, extractBearerToken } = require('./jwt-verify');
 const { resolveRefreshToken } = require('./resolve-refresh-token');
@@ -10,6 +11,36 @@ const {
 } = require('./refresh-cookie-response');
 
 const router = express.Router();
+
+const authRouteIpKey = (req) => {
+  const { getClientIp } = require('./rate-limit.service');
+  return getClientIp(req);
+};
+
+/** CodeQL js/missing-rate-limiting — coarse IP guard (DB limits remain authoritative). */
+const twoFaSetupExpressLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: process.env.NODE_ENV === 'production' ? 5 : 50,
+  standardHeaders: true,
+  legacyHeaders: false,
+  validate: { xForwardedForHeader: false, keyGeneratorIpFallback: false },
+  keyGenerator: authRouteIpKey,
+  handler: (_req, res) => {
+    res.status(429).json({ success: false, error: 'Muitas tentativas. Tente novamente mais tarde.' });
+  },
+});
+
+const twoFaVerifySetupExpressLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: process.env.NODE_ENV === 'production' ? 5 : 50,
+  standardHeaders: true,
+  legacyHeaders: false,
+  validate: { xForwardedForHeader: false, keyGeneratorIpFallback: false },
+  keyGenerator: authRouteIpKey,
+  handler: (_req, res) => {
+    res.status(429).json({ success: false, error: 'Muitas tentativas. Tente novamente mais tarde.' });
+  },
+});
 
 /** PR-10c-pré-b — CSRF when refresh cookie is present (16b helper). */
 router.use(cookieMutationOriginGuard);
@@ -717,7 +748,11 @@ function enrollmentOnlyDenied(res) {
 }
 
 /** POST /api/v1/auth/2fa/setup — gera secret + QR (D2.5 / PR-06c) */
-router.post('/2fa/setup', async (req, res) => {
+router.post('/2fa/setup', twoFaSetupExpressLimiter, async (req, res) => {
+  if (!extractBearerToken(req)) {
+    return res.status(401).json({ success: false, error: 'Token ausente ou inválido' });
+  }
+
   const {
     checkRateLimit,
     enforceTwoFactorSetupRateLimit,
@@ -775,7 +810,11 @@ router.post('/2fa/setup', async (req, res) => {
 });
 
 /** POST /api/v1/auth/2fa/verify-setup — ativa 2FA (D2.5 / PR-06c) */
-router.post('/2fa/verify-setup', async (req, res) => {
+router.post('/2fa/verify-setup', twoFaVerifySetupExpressLimiter, async (req, res) => {
+  if (!extractBearerToken(req)) {
+    return res.status(401).json({ success: false, error: 'Token ausente ou inválido' });
+  }
+
   const {
     checkRateLimit,
     enforceTwoFactorVerifySetupRateLimit,
