@@ -51,3 +51,25 @@ export function adminTwoFactorErrorMessage(status: number): string {
   if (status >= 500) return 'Não foi possível validar o TOTP agora.';
   return 'Código inválido.';
 }
+
+/** Maps upstream HTTP status to a fail-closed admin login JSON response (MFA enforce proxy). */
+export function mfaUpstreamLoginFailureResponse(
+  upstreamStatus: number,
+  protectionFailure:
+    | { turnstileRequired?: boolean; blockedUntil?: Date | null }
+    | undefined,
+): { body: Data; status: number } | null {
+  const httpStatus = upstreamStatus || 502;
+  if (httpStatus >= 200 && httpStatus < 300) return null;
+  const responseStatus = httpStatus >= 400 && httpStatus < 600 ? httpStatus : 502;
+  const publicStatus = responseStatus === 401 ? 401 : responseStatus;
+  return {
+    status: publicStatus,
+    body: {
+      success: false,
+      error: adminLoginErrorMessage(publicStatus === 401 ? 401 : publicStatus),
+      turnstile_required: protectionFailure?.turnstileRequired || undefined,
+      blocked_until: protectionFailure?.blockedUntil?.toISOString(),
+    },
+  };
+}
