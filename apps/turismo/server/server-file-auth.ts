@@ -59,6 +59,9 @@ export const authenticateToken = (req: any, res: any, next: any) => {
     if (err) {
       return res.status(403).json({ error: 'Token inválido' });
     }
+    if (user && user.purpose === 'mfa_enrollment') {
+      return res.status(403).json({ error: 'Token inválido' });
+    }
     req.user = user;
     next();
   });
