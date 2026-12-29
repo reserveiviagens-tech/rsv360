@@ -1,9 +1,14 @@
 /**
+ * @jest-environment node
+ *
  * F5 — admin change-password proxy binds email from cookie (anti-IDOR).
  */
 import type { NextRequest } from 'next/server'
 
 const verifyAdminApiRequest = jest.fn()
+
+jest.mock('jose', () => require('../helpers/real-jose.cjs').loadRealJose())
+jest.unmock('@/lib/db')
 
 jest.mock('@/lib/admin-api-auth', () => ({
   verifyAdminApiRequest: (...args: unknown[]) => verifyAdminApiRequest(...args),
@@ -31,6 +36,22 @@ describe('POST /api/admin/auth/change-password (F5)', () => {
     jest.resetModules()
     verifyAdminApiRequest.mockReset()
     global.fetch = jest.fn()
+    const db = require('@/lib/db') as typeof import('@/lib/db')
+    const pool = {
+      query: async () => ({
+        rows: [
+          {
+            id: 40,
+            role: 'admin',
+            has_status: false,
+            has_is_active: true,
+            is_active: true,
+            email: 'owner@example.com',
+          },
+        ],
+      }),
+    }
+    db.__setMockPool(pool as unknown as import('pg').Pool)
   })
 
   afterEach(() => {
@@ -55,6 +76,7 @@ describe('POST /api/admin/auth/change-password (F5)', () => {
     verifyAdminApiRequest.mockResolvedValue({
       sub: '40',
       role: 'admin',
+      session_origin: 'database',
       email: 'owner@example.com',
     })
     ;(global.fetch as jest.Mock).mockResolvedValue({

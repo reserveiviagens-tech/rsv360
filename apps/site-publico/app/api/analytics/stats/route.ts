@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { queryDatabase } from '@/lib/db';
 import * as jwt from 'jsonwebtoken';
+import { isMfaEnrollmentToken } from '@/lib/mfa-enrollment-token';
 import { getJwtSecret, JWT_HS256_VERIFY_OPTIONS } from '@rsv360/shared';
 import { jsonInternalError } from '@/lib/api-error';
 
@@ -15,6 +16,9 @@ export async function GET(request: NextRequest) {
     const token = authHeader.substring(7);
     const JWT_SECRET = getJwtSecret();
     const decoded: any = jwt.verify(token, JWT_SECRET, JWT_HS256_VERIFY_OPTIONS);
+    if (isMfaEnrollmentToken(decoded)) {
+      return NextResponse.json({ success: false, error: 'Token inválido' }, { status: 401 });
+    }
     const userId = decoded.userId || decoded.id;
 
     const searchParams = request.nextUrl.searchParams;

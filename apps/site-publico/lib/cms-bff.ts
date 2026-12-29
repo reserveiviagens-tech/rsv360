@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { SignJWT } from 'jose';
 import { verifyAdminApiRequest } from '@/lib/admin-api-auth';
+import { isValidAdminIdentity } from '@/lib/admin-token';
 import { getJwtSecret } from '@rsv360/shared';
 
 function backendBase(): string {
@@ -21,14 +22,18 @@ export async function mintBackendStaffToken(admin: {
   sub: string;
   role: string;
   email?: string;
+  session_origin?: string;
 }): Promise<string> {
-  const numericId = Number(admin.sub);
-  const userId = Number.isFinite(numericId) && numericId > 0 ? numericId : 1;
+  if (!isValidAdminIdentity(admin) || admin.session_origin !== 'database') {
+    throw new Error('CMS requires a database user session');
+  }
+  const userId = Number(admin.sub);
   return new SignJWT({
     userId,
     role: admin.role,
     email: admin.email,
     name: admin.email ?? admin.role,
+    session_origin: 'database',
   })
     .setProtectedHeader({ alg: 'HS256', typ: 'JWT' })
     .setExpirationTime('1h')
@@ -37,9 +42,14 @@ export async function mintBackendStaffToken(admin: {
 
 export async function requireCmsStaff(request: NextRequest) {
   const admin = await verifyAdminApiRequest(request);
-  if (!admin) {
+  if (!isValidAdminIdentity(admin)) {
     return {
       error: NextResponse.json({ success: false, error: 'Não autorizado' }, { status: 401 }),
+    };
+  }
+  if (admin.session_origin !== 'database') {
+    return {
+      error: NextResponse.json({ success: false, error: 'Acesso negado.' }, { status: 403 }),
     };
   }
   return { admin, backendToken: await mintBackendStaffToken(admin) };

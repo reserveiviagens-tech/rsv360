@@ -9,6 +9,7 @@
 import { Server as HTTPServer } from 'http';
 import { Server as SocketIOServer } from 'socket.io';
 import jwt from 'jsonwebtoken';
+import { assertNotMfaEnrollmentToken } from '../lib/mfa-enrollment-token';
 import { queryDatabase } from '../lib/db';
 import { getJwtSecret, JWT_HS256_VERIFY_OPTIONS, getCorsOriginAllowlist } from '@rsv360/shared';
 
@@ -52,6 +53,7 @@ export function initializeWebSocketServer(httpServer: HTTPServer): SocketIOServe
         getJwtSecret(),
         JWT_HS256_VERIFY_OPTIONS,
       ) as { userId: number; email: string; role?: string };
+      assertNotMfaEnrollmentToken(decoded);
 
       // Buscar usuário no banco
       const users = await queryDatabase(

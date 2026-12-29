@@ -7,7 +7,10 @@
  * Both flags OFF by default (owner activation — never merge side-effect).
  */
 import { NextRequest, NextResponse } from 'next/server'
-import { getAdminTokenMaxAgeSeconds, signAdminToken } from '@/lib/admin-token'
+import { getAdminTokenMaxAgeSeconds, signAdminToken, type AdminTokenPayload } from '@/lib/admin-token'
+import { prepareDatabaseAdminSession } from '@/lib/admin-session'
+import { adminLoginErrorMessage, adminMfaChallengeResponse } from '@/lib/admin-login-response'
+import { adminMfaEnrollmentLoginResponse, clearAdminMfaEnrollmentCookie } from '@/lib/admin-mfa-enrollment'
 import { safeEqualPassword } from '@/lib/safe-equal-password'
 import {
   evaluateAdminLoginProtection,
@@ -99,19 +102,9 @@ function backendAuthBase(): string {
   ).replace(/\/$/, '')
 }
 
-async function mintAdminCookie(
-  response: NextResponse,
-  user: { id?: string | number; email?: string; role?: string },
-) {
-  if (user.role !== 'admin' && user.role !== 'manager') {
-    throw new Error('Administrative role required')
-  }
-  const role = user.role
-  const token = await signAdminToken({
-    sub: String(user.id ?? 'admin'),
-    role,
-    email: user.email || process.env.ADMIN_LOGIN_EMAIL || 'admin@local',
-  })
+async function mintAdminCookie(response: NextResponse, payload: AdminTokenPayload) {
+  const token = await signAdminToken(payload)
+  clearAdminMfaEnrollmentCookie(response)
   response.cookies.set('admin_token', token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
@@ -122,6 +115,12 @@ async function mintAdminCookie(
 }
 
 export async function POST(request: NextRequest) {
+  const response = await handleLogin(request)
+  response.headers.set('Cache-Control', 'no-store')
+  return response
+}
+
+async function handleLogin(request: NextRequest) {
   try {
     const ip = clientIp(request)
     const limit = enforceAdminLoginRateLimit(ip)
@@ -212,7 +211,7 @@ export async function POST(request: NextRequest) {
           return NextResponse.json(
             {
               success: false,
-              error: payload?.error || 'Credenciais invalidas.',
+              error: adminLoginErrorMessage(401),
               turnstile_required: failure.turnstileRequired || undefined,
               blocked_until: failure.blockedUntil?.toISOString(),
             },
@@ -220,26 +219,41 @@ export async function POST(request: NextRequest) {
           )
         }
         return NextResponse.json(
-          { success: false, error: payload?.error || 'Falha no login admin.' },
+          { success: false, error: adminLoginErrorMessage(upstream.status) },
           { status: upstream.status || 502 },
         )
       }
 
       const data = payload?.data || payload
       if (data?.requires_2fa || data?.requires_mfa_enrollment) {
-        return NextResponse.json({ success: true, data })
+        const challenge = adminMfaChallengeResponse(data)
+        if (!challenge) {
+          return NextResponse.json(
+            { success: false, error: 'Resposta de autenticação incompleta.' },
+            { status: 502 },
+          )
+        }
+        if (challenge.requires_mfa_enrollment) {
+          return adminMfaEnrollmentLoginResponse(challenge)
+        }
+        const response = NextResponse.json({ success: true, data: challenge })
+        clearAdminMfaEnrollmentCookie(response)
+        return response
       }
 
       if (!data?.user || (data.user.role !== 'admin' && data.user.role !== 'manager')) {
         return NextResponse.json({ success: false, error: 'Acesso negado.' }, { status: 403 })
       }
 
+      const session = await prepareDatabaseAdminSession(data.user)
+      if (!session) {
+        return NextResponse.json({ success: false, error: 'Acesso negado.' }, { status: 403 })
+      }
+
       resetAdminLoginRateLimit(ip)
       resetAdminAccountProtection(accountKey)
-      const response = NextResponse.json({ success: true, data })
-      if (data?.user) {
-        await mintAdminCookie(response, data.user)
-      }
+      const response = NextResponse.json({ success: true })
+      await mintAdminCookie(response, session)
       return response
     }
 
@@ -269,9 +283,10 @@ export async function POST(request: NextRequest) {
 
     const response = NextResponse.json({ success: true })
     await mintAdminCookie(response, {
-      id: 'admin',
+      sub: 'emergency_admin',
       role: 'admin',
       email: process.env.ADMIN_LOGIN_EMAIL || 'admin@local',
+      session_origin: 'emergency_admin',
     })
     return response
   } catch {

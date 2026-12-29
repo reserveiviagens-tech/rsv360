@@ -10,7 +10,10 @@ const mockQuery = jest.fn();
 
 jest.unmock('@/lib/db');
 
+jest.mock('jose', () => require('../helpers/real-jose.cjs').loadRealJose());
+
 jest.mock('@/lib/admin-token', () => ({
+  ...jest.requireActual('@/lib/admin-token'),
   verifyAdminToken: async (value: string | undefined | null) => {
     if (!value) return null;
     const payload = JSON.parse(Buffer.from(value, 'base64url').toString('utf8'));
@@ -28,7 +31,8 @@ type DbUser = {
 };
 
 async function token(sub: string, role: string) {
-  return Buffer.from(JSON.stringify({ sub, role, email: 'person@example.test' })).toString('base64url');
+  const session_origin = sub === 'emergency_admin' ? 'emergency_admin' : 'database';
+  return Buffer.from(JSON.stringify({ sub, role, email: 'person@example.test', session_origin })).toString('base64url');
 }
 
 function request(value: string, bearer = false) {
@@ -47,9 +51,17 @@ describe('existing administrative sessions', () => {
     mockQuery.mockReset();
     const db = require('@/lib/db') as typeof import('@/lib/db');
     const pool: Pick<Pool, 'query'> = {
-      query: (async (sql: string, params: unknown[]) => ({
-        rows: await mockQuery(sql, params),
-      })) as Pool['query'],
+      query: (async (sql: string, params: unknown[]) => {
+        const rows: DbUser[] = await mockQuery(sql, params);
+        return {
+          rows: rows.map((row) => ({
+            ...row,
+            id: params[0],
+            has_status: row.status != null,
+            has_is_active: true,
+          })),
+        };
+      }) as Pool['query'],
     };
     db.__setMockPool(pool as Pool);
   });
@@ -94,13 +106,13 @@ describe('existing administrative sessions', () => {
   });
 
   it('preserves the configured administrative account without a database lookup', async () => {
-    await expectAccess(await token('admin', 'admin'), true);
+    await expectAccess(await token('emergency_admin', 'admin'), true);
     expect(mockQuery).not.toHaveBeenCalled();
   });
 
   it('denies the configured account when its password is no longer configured', async () => {
     delete process.env.ADMIN_LOGIN_PASSWORD;
-    await expectAccess(await token('admin', 'admin'), false);
+    await expectAccess(await token('emergency_admin', 'admin'), false);
   });
 
   it.each(['', 'unknown', '0', '-1', '42abc'])('denies an invalid subject: %p', async (sub) => {
@@ -109,6 +121,6 @@ describe('existing administrative sessions', () => {
   });
 
   it('denies a configured account with a manager role', async () => {
-    await expectAccess(await token('admin', 'manager'), false);
+    await expectAccess(await token('emergency_admin', 'manager'), false);
   });
 });

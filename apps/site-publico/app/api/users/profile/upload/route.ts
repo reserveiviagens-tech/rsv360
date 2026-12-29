@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { queryDatabase } from '@/lib/db';
 import * as jwt from 'jsonwebtoken';
+import { assertNotMfaEnrollmentToken } from '@/lib/mfa-enrollment-token';
 import { writeFile, mkdir } from 'fs/promises';
 import { join } from 'path';
 import { existsSync } from 'fs';
@@ -24,6 +25,7 @@ export async function POST(request: NextRequest) {
     let decoded: any;
     try {
       decoded = jwt.verify(token, JWT_SECRET, JWT_HS256_VERIFY_OPTIONS);
+      assertNotMfaEnrollmentToken(decoded);
     } catch (error) {
       return NextResponse.json(
         { success: false, error: 'Token inválido' },

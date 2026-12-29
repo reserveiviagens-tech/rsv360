@@ -6,6 +6,8 @@
  */
 import { NextRequest, NextResponse } from 'next/server'
 import { verifyAdminApiRequest } from '@/lib/admin-api-auth'
+import { isValidAdminIdentity } from '@/lib/admin-token'
+import { findCurrentDatabaseAdmin, normalizeAdminEmail } from '@/lib/admin-session'
 
 function backendAuthBase(): string {
   return (
@@ -27,12 +29,16 @@ function clientIp(request: NextRequest): string {
 export async function POST(request: NextRequest) {
   try {
     const admin = await verifyAdminApiRequest(request)
-    if (!admin?.email) {
-      return NextResponse.json(
-        { success: false, error: 'Sessão admin inválida.' },
-        { status: 401 },
-      )
+    const denied = () =>
+      NextResponse.json({ success: false, error: 'Sessão admin inválida.' }, { status: 401 })
+    if (!isValidAdminIdentity(admin)) return denied()
+    if (admin.session_origin !== 'database') {
+      return NextResponse.json({ success: false, error: 'Acesso negado.' }, { status: 403 })
     }
+    const email = normalizeAdminEmail(admin.email)
+    if (!email) return denied()
+    const current = await findCurrentDatabaseAdmin(admin.sub, admin.role)
+    if (!current || normalizeAdminEmail(current.email) !== email) return denied()
 
     const body = await request.json().catch(() => ({}))
     const currentPassword = String(body?.current_password ?? body?.currentPassword ?? '')
@@ -60,8 +66,9 @@ export async function POST(request: NextRequest) {
         'user-agent': request.headers.get('user-agent') || 'site-publico-admin',
       },
       body: JSON.stringify({
-        // Email always from verified cookie — never from client body.
-        email: admin.email,
+        // Identity always from the verified session — never from client body.
+        email,
+        expected_user_id: Number(current.sub),
         current_password: currentPassword,
         new_password: newPassword,
         password_confirmation: passwordConfirmation,

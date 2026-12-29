@@ -7,6 +7,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { queryDatabase } from './db';
 import { ensureAuthTables } from './ensure-auth-tables';
 import * as jwt from 'jsonwebtoken';
+import { assertNotMfaEnrollmentToken } from '@/lib/mfa-enrollment-token';
 import * as crypto from 'crypto';
 import { getJwtSecret, JWT_HS256_VERIFY_OPTIONS } from '@rsv360/shared';
 
@@ -223,6 +224,7 @@ export async function advancedAuthMiddleware(
     let decoded: any;
     try {
       decoded = jwt.verify(token, JWT_SECRET, JWT_HS256_VERIFY_OPTIONS);
+      assertNotMfaEnrollmentToken(decoded);
     } catch (error: any) {
       if (error.name === 'TokenExpiredError') {
         return { user: null, error: 'Token expirado' };

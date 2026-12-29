@@ -4,7 +4,10 @@
  * Never logs code/temp_token; no secrets in responses.
  */
 import { NextRequest, NextResponse } from 'next/server'
-import { getAdminTokenMaxAgeSeconds, signAdminToken } from '@/lib/admin-token'
+import { getAdminTokenMaxAgeSeconds, signAdminToken, type AdminTokenPayload } from '@/lib/admin-token'
+import { prepareDatabaseAdminSession } from '@/lib/admin-session'
+import { adminTwoFactorErrorMessage } from '@/lib/admin-login-response'
+import { clearAdminMfaEnrollmentCookie } from '@/lib/admin-mfa-enrollment'
 
 function backendAuthBase(): string {
   return (
@@ -23,19 +26,9 @@ function clientIp(request: NextRequest): string {
   return 'unknown'
 }
 
-async function mintAdminCookie(
-  response: NextResponse,
-  user: { id?: string | number; email?: string; role?: string },
-) {
-  if (user.role !== 'admin' && user.role !== 'manager') {
-    throw new Error('Administrative role required')
-  }
-  const role = user.role
-  const token = await signAdminToken({
-    sub: String(user.id ?? 'admin'),
-    role,
-    email: user.email || process.env.ADMIN_LOGIN_EMAIL || 'admin@local',
-  })
+async function mintAdminCookie(response: NextResponse, payload: AdminTokenPayload) {
+  const token = await signAdminToken(payload)
+  clearAdminMfaEnrollmentCookie(response)
   response.cookies.set('admin_token', token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
@@ -46,6 +39,12 @@ async function mintAdminCookie(
 }
 
 export async function POST(request: NextRequest) {
+  const response = await handleTwoFactor(request)
+  response.headers.set('Cache-Control', 'no-store')
+  return response
+}
+
+async function handleTwoFactor(request: NextRequest) {
   try {
     const body = await request.json()
     const tempToken = String(body?.temp_token ?? '').trim()
@@ -67,13 +66,13 @@ export async function POST(request: NextRequest) {
       body: JSON.stringify({ temp_token: tempToken, code }),
     })
 
-    const payload = await upstream.json().catch(() => ({}))
     if (!upstream.ok) {
       return NextResponse.json(
-        { success: false, error: payload?.error || 'Código inválido.' },
+        { success: false, error: adminTwoFactorErrorMessage(upstream.status) },
         { status: upstream.status || 401 },
       )
     }
+    const payload = await upstream.json().catch(() => ({}))
 
     const data = payload?.data || payload
     if (!data?.user) {
@@ -87,9 +86,14 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'Acesso negado.' }, { status: 403 })
     }
 
+    const session = await prepareDatabaseAdminSession(data.user)
+    if (!session) {
+      return NextResponse.json({ success: false, error: 'Acesso negado.' }, { status: 403 })
+    }
+
     const response = NextResponse.json({ success: true })
     try {
-      await mintAdminCookie(response, data.user)
+      await mintAdminCookie(response, session)
     } catch (err) {
       const msg = err instanceof Error ? err.message : ''
       if (msg.includes('ADMIN_JWT_SECRET')) {
@@ -102,8 +106,8 @@ export async function POST(request: NextRequest) {
       throw err
     }
     return response
-  } catch (err) {
-    console.error('[admin/auth/2fa] falha ao validar TOTP:', err instanceof Error ? err.message : 'unknown')
+  } catch {
+    console.error('[admin/auth/2fa] falha ao validar TOTP')
     return NextResponse.json(
       { success: false, error: 'Não foi possível validar o TOTP agora.' },
       { status: 500 },

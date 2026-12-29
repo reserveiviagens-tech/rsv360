@@ -47,6 +47,9 @@ io.use(async (socket, next) => {
     }
 
     const decoded = jwt.verify(token, JWT_SECRET, JWT_HS256_VERIFY_OPTIONS);
+    if (decoded && decoded.purpose === 'mfa_enrollment') {
+      throw new Error('Invalid token');
+    }
     socket.userId = decoded.userId;
     socket.userEmail = decoded.email;
     socket.userName = decoded.name;

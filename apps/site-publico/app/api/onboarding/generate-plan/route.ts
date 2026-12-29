@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import * as jwt from 'jsonwebtoken';
+import { assertNotMfaEnrollmentToken } from '@/lib/mfa-enrollment-token';
 import { generateMockPlan, type OnboardingPlanData, type OnboardingPlan } from '@/lib/onboarding-plan-generator';
 import { generateOnboardingPlanViaLlm } from '@/lib/onboarding-plan-openai';
 import {
@@ -17,6 +18,7 @@ function getUserId(request: NextRequest): { userId: number; error?: NextResponse
   const JWT_SECRET = getJwtSecret();
   try {
     const decoded = jwt.verify(token, JWT_SECRET, JWT_HS256_VERIFY_OPTIONS) as { userId?: number; id?: number };
+    assertNotMfaEnrollmentToken(decoded);
     const userId = decoded.userId ?? decoded.id;
     if (!userId) return { userId: 0, error: NextResponse.json({ success: false, error: 'Token inválido' }, { status: 401 }) };
     return { userId };
