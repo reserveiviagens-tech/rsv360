@@ -204,7 +204,7 @@ describe('MFA enrollment tokens in site-publico auxiliary servers', () => {
   });
 });
 
-describe.skip('MFA enrollment tokens in turismo auxiliary servers (PR-5)', () => {
+describe('MFA enrollment tokens in turismo auxiliary servers (PR-5)', () => {
   it.each(auxiliaryTurismoPr5)('%s rejects enrollment tokens and accepts normal access tokens', async (file) => {
     const middleware = loadMiddleware(file);
     async function run(value: string): Promise<boolean> {
