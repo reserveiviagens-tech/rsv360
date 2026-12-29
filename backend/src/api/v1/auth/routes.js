@@ -718,6 +718,21 @@ function enrollmentOnlyDenied(res) {
 
 /** POST /api/v1/auth/2fa/setup — gera secret + QR (D2.5 / PR-06c) */
 router.post('/2fa/setup', async (req, res) => {
+  const {
+    checkRateLimit,
+    enforceTwoFactorSetupRateLimit,
+    getClientIp,
+    rateLimitDeniedStatus,
+    rateLimitDeniedBody,
+  } = require('./rate-limit.service');
+  const ipAddress = getClientIp(req);
+  const ipSetupRate = await checkRateLimit(ipAddress, 'ip', '2fa-setup');
+  if (!ipSetupRate.allowed) {
+    return res
+      .status(rateLimitDeniedStatus(ipSetupRate))
+      .json(rateLimitDeniedBody(ipSetupRate));
+  }
+
   const actor = resolveMfaActor(req);
   if (!actor) {
     return res.status(401).json({ success: false, error: 'Token ausente ou inválido' });
@@ -729,12 +744,6 @@ router.post('/2fa/setup', async (req, res) => {
   }
 
   try {
-    const {
-      enforceTwoFactorSetupRateLimit,
-      getClientIp,
-      rateLimitDeniedStatus,
-      rateLimitDeniedBody,
-    } = require('./rate-limit.service');
     const setupRate = await enforceTwoFactorSetupRateLimit(actor.userId);
     if (!setupRate.allowed) {
       return res
@@ -767,6 +776,21 @@ router.post('/2fa/setup', async (req, res) => {
 
 /** POST /api/v1/auth/2fa/verify-setup — ativa 2FA (D2.5 / PR-06c) */
 router.post('/2fa/verify-setup', async (req, res) => {
+  const {
+    checkRateLimit,
+    enforceTwoFactorVerifySetupRateLimit,
+    getClientIp,
+    rateLimitDeniedStatus,
+    rateLimitDeniedBody,
+  } = require('./rate-limit.service');
+  const ipAddress = getClientIp(req);
+  const ipVerifySetupRate = await checkRateLimit(ipAddress, 'ip', '2fa-verify-setup');
+  if (!ipVerifySetupRate.allowed) {
+    return res
+      .status(rateLimitDeniedStatus(ipVerifySetupRate))
+      .json(rateLimitDeniedBody(ipVerifySetupRate));
+  }
+
   const actor = resolveMfaActor(req);
   if (!actor) {
     return res.status(401).json({ success: false, error: 'Token ausente ou inválido' });
@@ -778,12 +802,6 @@ router.post('/2fa/verify-setup', async (req, res) => {
   }
 
   try {
-    const {
-      enforceTwoFactorVerifySetupRateLimit,
-      getClientIp,
-      rateLimitDeniedStatus,
-      rateLimitDeniedBody,
-    } = require('./rate-limit.service');
     const verifySetupRate = await enforceTwoFactorVerifySetupRateLimit(actor.userId);
     if (!verifySetupRate.allowed) {
       return res

@@ -63,7 +63,9 @@ function verifyJwt(token, secret, options = {}) {
 
 function verifyAccessToken(token, secret) {
   const payload = verifyJwt(token, secret);
-  if (!payload || payload.purpose === 'mfa_enrollment') return null;
+  if (!payload) return null;
+  if (payload.purpose === 'mfa_enrollment') return null;
+  if (payload.type === 'refresh') return null;
   return payload;
 }
 

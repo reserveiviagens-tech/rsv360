@@ -38,16 +38,6 @@ function buildSessionResponseFromBearer(token, secret) {
     return { status: 503, body: { authenticated: false, error: 'Serviço temporariamente indisponível' } };
   }
 
-  const accessPayload = verifyAccessToken(token, secret);
-  if (accessPayload) {
-    const body = normalizeSessionPayload(accessPayload);
-    if (!body) {
-      return { status: 401, body: { authenticated: false, error: 'Payload inválido' } };
-    }
-    body.user.token = token;
-    return { status: 200, body };
-  }
-
   if (verifyMfaEnrollmentToken(token, secret)) {
     return {
       status: 403,
@@ -59,7 +49,17 @@ function buildSessionResponseFromBearer(token, secret) {
     };
   }
 
-  return { status: 401, body: { authenticated: false, error: 'Token inválido ou expirado' } };
+  const accessPayload = verifyAccessToken(token, secret);
+  if (accessPayload === null) {
+    return { status: 401, body: { authenticated: false, error: 'Token inválido ou expirado' } };
+  }
+
+  const body = normalizeSessionPayload(accessPayload);
+  if (body === null) {
+    return { status: 401, body: { authenticated: false, error: 'Payload inválido' } };
+  }
+  body.user.token = token;
+  return { status: 200, body };
 }
 
 module.exports = {
