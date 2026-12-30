@@ -1,29 +1,10 @@
-const { getJwtSecret } = require('@rsv360/shared');
-const { verifyAccessToken } = require('../auth/jwt-verify');
 const { parseEntId } = require('../tenancy/enterprise-id');
 
 /**
- * Public tenant probe — no membership; invalid Bearer is rejected (fail closed).
- * @param {string | null | undefined} bearerToken
+ * Public tenant hint only — no Bearer parsing (Authorization rejected in route middleware).
  * @param {string | null | undefined} enterpriseHintRaw
  */
-function buildPublicTenantContextResponse(bearerToken, enterpriseHintRaw) {
-  const secret = getJwtSecret();
-
-  if (typeof bearerToken === 'string' && bearerToken.length > 0) {
-    const accessPayload = verifyAccessToken(bearerToken, secret);
-    if (accessPayload !== null) {
-      return {
-        status: 400,
-        body: {
-          error: 'use_authenticated_context',
-          message: 'Use GET /api/v1/tenant/context com o mesmo Bearer',
-        },
-      };
-    }
-    return { status: 401, body: { error: 'invalid_token' } };
-  }
-
+function buildPublicTenantContextHintResponse(enterpriseHintRaw) {
   if (enterpriseHintRaw && String(enterpriseHintRaw).trim()) {
     const parsed = parseEntId(String(enterpriseHintRaw).trim());
     if (!parsed.ok) {
@@ -45,4 +26,12 @@ function buildPublicTenantContextResponse(bearerToken, enterpriseHintRaw) {
   };
 }
 
-module.exports = { buildPublicTenantContextResponse };
+const PUBLIC_CONTEXT_REQUIRES_AUTH_BODY = {
+  error: 'use_authenticated_context',
+  message: 'Use GET /api/v1/tenant/context com o mesmo Bearer',
+};
+
+module.exports = {
+  buildPublicTenantContextHintResponse,
+  PUBLIC_CONTEXT_REQUIRES_AUTH_BODY,
+};

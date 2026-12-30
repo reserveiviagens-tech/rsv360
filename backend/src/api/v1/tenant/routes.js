@@ -1,7 +1,7 @@
 const express = require('express');
-const { extractBearerToken } = require('../auth/jwt-verify');
 const { requireEnterpriseMembership } = require('../../../middleware/require-enterprise-membership');
-const { buildPublicTenantContextResponse } = require('./tenant-context.service');
+const { buildPublicTenantContextHintResponse } = require('./tenant-context.service');
+const { denyAuthorizationOnPublicTenantContext } = require('./deny-authorization-on-public-context');
 const {
   tenantContextAuthLimiter,
   tenantContextPublicLimiter,
@@ -26,11 +26,15 @@ router.get(
 );
 
 /** Anonymous probe — no operational tenant (no ent_1 spoof). */
-router.get('/context/public', tenantContextPublicLimiter, (req, res) => {
-  const bearerToken = extractBearerToken(req);
-  const enterpriseHintRaw = readEnterpriseHintHeader(req);
-  const outcome = buildPublicTenantContextResponse(bearerToken, enterpriseHintRaw);
-  return res.status(outcome.status).json(outcome.body);
-});
+router.get(
+  '/context/public',
+  tenantContextPublicLimiter,
+  denyAuthorizationOnPublicTenantContext,
+  (req, res) => {
+    const enterpriseHintRaw = readEnterpriseHintHeader(req);
+    const outcome = buildPublicTenantContextHintResponse(enterpriseHintRaw);
+    return res.status(outcome.status).json(outcome.body);
+  },
+);
 
 module.exports = { tenantRouter: router };

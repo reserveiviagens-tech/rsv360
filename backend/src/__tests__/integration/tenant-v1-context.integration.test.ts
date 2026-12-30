@@ -60,6 +60,14 @@ describe('tenant v1 context (PG5 I1)', () => {
     expect(response.body.authoritative).toBe(false);
   });
 
+  it('public context rejects any Authorization header', async () => {
+    const response = await request(app)
+      .get('/api/v1/tenant/context/public')
+      .set('Authorization', 'Bearer invalid.token.value');
+    expect(response.status).toBe(400);
+    expect(response.body.error).toBe('use_authenticated_context');
+  });
+
   it('authenticated context requires bearer and membership', async () => {
     (verifyAccessToken as jest.Mock).mockReturnValue({
       userId: 1,
