@@ -175,17 +175,31 @@ async function loginWithDatabase(email, password, meta = {}) {
 }
 
 async function issueLoginTokens(user, meta = {}) {
+  const { resolveLoginEnterpriseClaim } = require('../tenancy/enterprise-membership.service');
+  const tenant = await resolveLoginEnterpriseClaim(user.id);
+  if (!tenant.ok) {
+    return {
+      error: tenant.code,
+      status: tenant.status,
+    };
+  }
+
   await touchLastLogin(user.id);
 
   const accessSecret = getJwtSecret();
+  const tokenClaims = {
+    userId: user.id,
+    email: user.email,
+    name: user.name,
+    role: user.role,
+  };
+  if (tenant.enterpriseId) {
+    tokenClaims.enterpriseId = tenant.enterpriseId;
+    tokenClaims.enterpriseRole = tenant.enterpriseRole;
+  }
+
   const accessToken = await signAccessTokenBound(
-    {
-      userId: user.id,
-      email: user.email,
-      name: user.name,
-      role: user.role,
-      enterpriseId: user.enterprise_id ?? 'ent_1',
-    },
+    tokenClaims,
     accessSecret,
     900,
     meta.req,
@@ -219,7 +233,9 @@ async function issueLoginTokens(user, meta = {}) {
       email: user.email,
       phone: user.phone,
       role: user.role,
-      enterpriseId: user.enterprise_id ?? 'ent_1',
+      ...(tenant.enterpriseId
+        ? { enterpriseId: tenant.enterpriseId, enterpriseRole: tenant.enterpriseRole }
+        : {}),
     },
     access_token: accessToken,
     refresh_token: refreshToken,

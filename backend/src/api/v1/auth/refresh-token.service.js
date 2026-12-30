@@ -202,13 +202,25 @@ async function verifyAndRotateRefreshToken(refreshToken, ipAddress, userAgent, r
     { dpopJkt },
   );
 
+  const { resolveLoginEnterpriseClaim } = require('../tenancy/enterprise-membership.service');
+  const tenant = await resolveLoginEnterpriseClaim(user.id);
+  if (!tenant.ok) {
+    await revokeRefreshToken(token.id, `Refresh blocked: ${tenant.code}`);
+    return null;
+  }
+
+  const refreshClaims = {
+    userId: user.id,
+    email: user.email,
+    role: user.role,
+  };
+  if (tenant.enterpriseId) {
+    refreshClaims.enterpriseId = tenant.enterpriseId;
+    refreshClaims.enterpriseRole = tenant.enterpriseRole;
+  }
+
   const newAccessToken = await signAccessTokenBound(
-    {
-      userId: user.id,
-      email: user.email,
-      role: user.role,
-      enterpriseId: decoded.enterpriseId ?? 'ent_1',
-    },
+    refreshClaims,
     accessSecret,
     900,
     req,
