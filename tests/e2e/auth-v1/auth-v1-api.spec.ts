@@ -68,6 +68,7 @@ test.describe('Auth v1 API — cenários #31', () => {
     });
     expect(tenant.status()).toBe(200);
     const tenantBody = await tenant.json();
+    expect(tenantBody.authenticated).toBe(true);
     expect(tenantBody.enterpriseId).toBe(enterpriseId);
     await api.dispose();
   });

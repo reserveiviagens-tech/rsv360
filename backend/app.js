@@ -89,6 +89,8 @@ async function createApp() {
   app.use('/api/v1/auctions', auctionsRouter);
   const { tenantRouter } = require('./src/api/v1/tenant/routes');
   app.use('/api/v1/tenant', tenantRouter);
+  const { enterprisesRouter } = require('./src/api/v1/enterprises/routes');
+  app.use('/api/v1/enterprises', enterprisesRouter);
   app.use('/api/portal', portalRouter);
   app.use('/api/admin/portal', adminRouter);
 

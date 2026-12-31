@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { asc, eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 import bcrypt from 'bcryptjs';
@@ -51,6 +51,51 @@ async function seedDeterministicTestUser() {
     });
 
   console.log(`[seed] deterministic test user upserted: email=${email} role=${role}`);
+}
+
+/** PG5 I1 / route-smoke: one active enterprise_users row for deterministic test user. */
+async function seedDeterministicTestUserEnterpriseMembership() {
+  if (process.env.SEED_SKIP_TEST_USER === 'true') {
+    return;
+  }
+
+  const email = (process.env.SEED_TEST_USER_EMAIL?.trim() || 'test@local.dev').toLowerCase();
+
+  const [user] = await db.select().from(schema.users).where(eq(schema.users.email, email)).limit(1);
+  const [enterprise] = await db
+    .select({ id: schema.enterprises.id })
+    .from(schema.enterprises)
+    .orderBy(asc(schema.enterprises.id))
+    .limit(1);
+
+  if (!user || !enterprise) {
+    console.warn('[seed] enterprise_users skip: missing user or enterprise');
+    return;
+  }
+
+  try {
+    await pool.query(
+      `INSERT INTO enterprise_users (user_id, enterprise_id, role, status)
+       VALUES ($1, $2, 'admin', 'active')
+       ON CONFLICT (user_id, enterprise_id)
+       DO UPDATE SET
+         role = EXCLUDED.role,
+         status = 'active',
+         revoked_at = NULL,
+         updated_at = NOW()`,
+      [user.id, enterprise.id],
+    );
+    console.log(
+      `[seed] enterprise_users membership: user_id=${user.id} enterprise_id=${enterprise.id} (ent_${enterprise.id})`,
+    );
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    if (message.includes('enterprise_users')) {
+      console.warn('[seed] enterprise_users table unavailable — skip membership seed');
+      return;
+    }
+    throw err;
+  }
 }
 
 async function seedBookings() {
@@ -474,6 +519,7 @@ async function seed() {
     });
 
   await seedDeterministicTestUser();
+  await seedDeterministicTestUserEnterpriseMembership();
   await seedBookings();
 
   console.log('✅ Seed completo! Dados realistas inseridos.');

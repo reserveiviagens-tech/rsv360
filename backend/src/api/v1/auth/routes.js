@@ -1227,6 +1227,20 @@ router.post('/login', async (req, res) => {
         await recordLoginAttempt(normalizedEmail, ipAddress, userAgent, false, 'MFA required');
         return res.status(403).json({ success: false, error: result.message || 'MFA obrigatório' });
       }
+      if (
+        result?.error === 'no_tenant_membership' ||
+        result?.error === 'ambiguous_membership'
+      ) {
+        await recordLoginAttempt(normalizedEmail, ipAddress, userAgent, false, result.error);
+        return res.status(result.status || 403).json({
+          success: false,
+          error: result.error,
+        });
+      }
+      if (result?.error === 'membership_service_unavailable') {
+        await recordLoginAttempt(normalizedEmail, ipAddress, userAgent, false, result.error);
+        return res.status(503).json({ success: false, error: 'Serviço temporariamente indisponível' });
+      }
       if (result) {
         // Do not reset protection until full login (incl. 2FA) succeeds — except enrollment token is a gate.
         if (result.requires_2fa) {
