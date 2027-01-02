@@ -8,6 +8,12 @@ import { readFileSync } from 'fs';
 import { resolve, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import pg from 'pg';
+import {
+  safeDbIdForLog,
+  sanitizeEnterpriseFixtureForLog,
+  sanitizePropertyFixtureForLog,
+  sanitizeUserRoleForLog,
+} from './pg5-tenancy-staging-seed-log-sanitize.cjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -124,9 +130,11 @@ async function linkTAdmMemberships(client, fixtures) {
     }
 
     if (user.role !== binding.expectedUserRole) {
-      console.warn(
-        `[pg5-tenancy-seed] ${binding.label}: users.role esperado "${binding.expectedUserRole}", encontrado "${user.role}"`,
-      );
+      console.warn('[pg5-tenancy-seed] users_role_mismatch', {
+        binding: binding.label,
+        expectedRole: binding.expectedUserRole,
+        foundRole: sanitizeUserRoleForLog(user.role),
+      });
     }
 
     const enterpriseId = fixtures.enterprises[binding.enterpriseFixture];
@@ -138,9 +146,12 @@ async function linkTAdmMemberships(client, fixtures) {
     await upsertEnterpriseMembership(client, user.id, enterpriseId, binding.enterpriseRole);
     await upsertPropertyUser(client, user.id, propertyId, 'admin');
 
-    console.log(
-      `[pg5-tenancy-seed] ${binding.label}: user_id=${user.id} enterprise_id=${enterpriseId} (ent_${enterpriseId}) property_id=${propertyId}`,
-    );
+    console.log('[pg5-tenancy-seed] t_adm_linked', {
+      binding: binding.label,
+      user_id: safeDbIdForLog(user.id),
+      enterprise_id: safeDbIdForLog(enterpriseId),
+      property_id: safeDbIdForLog(propertyId),
+    });
   }
 }
 
@@ -154,11 +165,22 @@ async function printInventory(client) {
      WHERE e.metadata->>'pg5_fixture' IN ('ENT-A', 'ENT-B')
      ORDER BY e.id, p.id`,
   );
-  console.log('[pg5-tenancy-seed] inventário fixture (id-only):');
+  console.log('[pg5-tenancy-seed] inventory_fixture_id_only');
   for (const row of inv.rows) {
-    console.log(
-      `  enterprise fixture=${row.ent_fixture} id=${row.id} property fixture=${row.prop_fixture ?? '-'} property_id=${row.property_id ?? '-'}`,
-    );
+    const entFixture = sanitizeEnterpriseFixtureForLog(row.ent_fixture);
+    if (!entFixture) {
+      console.warn('[pg5-tenancy-seed] inventory_row_skipped', { reason: 'invalid_ent_fixture' });
+      continue;
+    }
+    const enterpriseId = safeDbIdForLog(row.id);
+    const propFixture = sanitizePropertyFixtureForLog(row.prop_fixture);
+    const propertyId = propFixture ? safeDbIdForLog(row.property_id) : null;
+    console.log('[pg5-tenancy-seed] inventory_row', {
+      ent_fixture: entFixture,
+      enterprise_id: enterpriseId,
+      prop_fixture: propFixture ?? 'none',
+      property_id: propertyId ?? 'none',
+    });
   }
 }
 
