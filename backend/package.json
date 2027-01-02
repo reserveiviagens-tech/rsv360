@@ -17,6 +17,7 @@
     "sync:empreendimentos": "tsx scripts/sync-empreendimentos-caldas.mjs",
     "migrate:hotels-website-content": "tsx scripts/migrate-hotels-website-content.ts",
     "seed:conta-inventario": "node scripts/seed-conta-inventario.mjs",
+    "seed:pg5-tenancy-staging": "node scripts/pg5-tenancy-staging-seed.mjs",
     "seed:calendario-10-anos": "tsx scripts/seed-calendario-10-anos.ts",
     "import:feriados-api": "tsx scripts/import-feriados-api.ts",
     "import:inventario-caldas": "tsx scripts/import-inventario-caldas.mjs",
